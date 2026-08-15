@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import * as XLSX from 'xlsx';
 import { Plane, Key, List, Play, Download, Terminal, Upload } from 'lucide-react';
-import { AWBRecord } from "./src/types"
+import { AWBRecord } from "./types"
 
 const BACKEND_URL = (import.meta as any).env?.VITE_BACKEND_URL || "http://localhost:8000";
 
