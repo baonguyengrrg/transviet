@@ -12,8 +12,8 @@ interface ChatMessage {
   text: string;
 }
 
-const BACKEND_URL =
-  (import.meta as any).env?.VITE_BACKEND_URL || "http://localhost:8000";
+const BACKEND_URL = "https://transviet.onrender.com";
+ 
 
 // ==========================================
 // 2. AUTH SERVICE (Tách biệt logic gọi API)
