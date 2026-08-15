@@ -1,0 +1,236 @@
+/* Monochrome Reset & Global Typography */
+.mono-container {
+  min-height: 100vh;
+  background-color: #ffffff;
+  color: #000000;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+/* 1. Header */
+.mono-nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  height: 52px;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid #e5e5e5;
+}
+
+.mono-nav-inner {
+  max-width: 980px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.mono-logo {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #000000;
+}
+
+.mono-btn-nav {
+  background: #000000;
+  color: #ffffff;
+  border: 1px solid #000000;
+  padding: 5px 16px;
+  border-radius: 980px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.mono-btn-nav:hover {
+  background: #ffffff;
+  color: #000000;
+}
+
+/* 2. Main Hero */
+.mono-main {
+  max-width: 980px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 140px 24px 80px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.mono-tag {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #737373;
+  margin-bottom: 16px;
+}
+
+.mono-headline {
+  font-size: clamp(44px, 7vw, 76px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.04;
+  color: #000000;
+  margin-bottom: 20px;
+}
+
+.mono-subtitle {
+  font-size: clamp(16px, 2.2vw, 20px);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  color: #737373;
+  max-width: 580px;
+  line-height: 1.45;
+  margin-bottom: 40px;
+}
+
+.mono-btn-cta {
+  background: #000000;
+  color: #ffffff;
+  border: 1px solid #000000;
+  padding: 13px 32px;
+  border-radius: 980px;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.2s ease;
+}
+
+.mono-btn-cta:hover {
+  background: #ffffff;
+  color: #000000;
+}
+
+/* 3. Platform Modules Grid */
+.mono-grid-section {
+  width: 100%;
+  margin-top: 96px;
+  text-align: left;
+}
+
+.mono-section-header {
+  border-bottom: 1px solid #e5e5e5;
+  padding-bottom: 16px;
+  margin-bottom: 32px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+
+.mono-section-title {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #000000;
+}
+
+.mono-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+}
+
+.mono-card {
+  background: #ffffff;
+  border: 1px solid #e5e5e5;
+  border-radius: 20px;
+  padding: 32px 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: all 0.25s ease;
+}
+
+.mono-card.active {
+  cursor: pointer;
+}
+
+.mono-card.active:hover {
+  border-color: #000000;
+  transform: translateY(-2px);
+}
+
+.mono-card.disabled {
+  background: #fafafa;
+  border-style: dashed;
+}
+
+.mono-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.mono-badge {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid #000000;
+  color: #000000;
+}
+
+.mono-badge-disabled {
+  border-color: #d4d4d4;
+  color: #a3a3a3;
+}
+
+.mono-card-title {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #000000;
+  margin-bottom: 8px;
+}
+
+.mono-card-desc {
+  font-size: 13px;
+  color: #737373;
+  line-height: 1.45;
+}
+
+.mono-card-action {
+  margin-top: 28px;
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #000000;
+}
+
+/* 4. Footer */
+.mono-footer {
+  border-top: 1px solid #e5e5e5;
+  padding: 32px 24px;
+  font-size: 12px;
+  color: #737373;
+}
+
+.mono-footer-inner {
+  max-width: 980px;
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
