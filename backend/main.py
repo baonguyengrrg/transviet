@@ -1,26 +1,25 @@
-from fastapi import FastAPI, HTTPException, status
 from pydantic import BaseModel
+from fastapi import HTTPException, status
 
-app = FastAPI()
-
-# Danh sách user & pass dạng Dictionary { "username": "password" }
+# 1. Danh sách tài khoản được cấp quyền
 USERS_CREDENTIALS = {
     "admin": "123",
     "ops_lead": "tcs@2026_lead",
-    "ops_member": "tcs@2026_member",
     "guest": "demologistics"
 }
 
+# 2. Schema nhận dữ liệu
 class LoginPayload(BaseModel):
     username: str
     password: str
 
+# 3. Endpoint xác thực (Bắt buộc phải có route này)
 @app.post("/api/login")
-def verify_login(payload: LoginPayload):
+def login_api(payload: LoginPayload):
     user = payload.username.strip().lower()
-    
-    # Kiểm tra xem user có tồn tại và password có đúng không
-    if user in USERS_CREDENTIALS and USERS_CREDENTIALS[user] == payload.password:
+    pwd = str(payload.password).strip()
+
+    if user in USERS_CREDENTIALS and str(USERS_CREDENTIALS[user]) == pwd:
         return {
             "success": True, 
             "username": user,
