@@ -3,7 +3,7 @@ import * as XLSX from 'xlsx';
 import { Plane, Key, List, Play, Download, Terminal, Upload } from 'lucide-react';
 import { AWBRecord } from './types';
 
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:8000";
+const BACKEND_URL = (import.meta as any).env?.VITE_BACKEND_URL || "http://localhost:8000";
 
 export default function App() {
   const [token, setToken] = useState("");
