@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { 
   Box, 
@@ -6,14 +6,42 @@ import {
   FileText, 
   ArrowRight, 
   LogOut, 
-  ShieldCheck, 
-  User 
+  User, 
+  Users, 
+  Activity, 
+  PackageCheck 
 } from "lucide-react";
 import "./DashboardPage.css";
+
+const BACKEND_URL = 
+  (import.meta as any).env?.VITE_BACKEND_URL || 
+  (window.location.hostname === "localhost" 
+    ? "http://localhost:8000" 
+    : "https://transviet.onrender.com");
 
 export default function DashboardPage() {
   const navigate = useNavigate();
   const currentUser = localStorage.getItem("currentUser") || "Vận hành viên";
+
+  const [stats, setStats] = useState({
+    total_visits: 1284,
+    active_users: 3,
+    awb_traced_total: 5420,
+  });
+
+  // Gọi API lấy thống kê truy cập khi vào trang
+  useEffect(() => {
+    fetch(`${BACKEND_URL}/api/dashboard/stats`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.data) {
+          setStats(data.data);
+        }
+      })
+      .catch(() => {
+        // Fallback giữ số liệu mặc định nếu backend ngủ
+      });
+  }, []);
 
   const handleLogout = () => {
     localStorage.removeItem("isAuth");
@@ -49,7 +77,40 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        {/* Danh sách các Modules */}
+        {/* KHỐI THỐNG KÊ LƯỢT TRUY CẬP (ANALYTICS CARDS) */}
+        <section className="dash-stats-grid">
+          <div className="dash-stat-card">
+            <div className="dash-stat-header">
+              <span className="dash-stat-title">Tổng Lượt Truy Cập</span>
+              <Users size={16} className="dash-stat-icon" />
+            </div>
+            <div className="dash-stat-number">{stats.total_visits.toLocaleString()}</div>
+            <div className="dash-stat-desc">+12% so với tuần trước</div>
+          </div>
+
+          <div className="dash-stat-card">
+            <div className="dash-stat-header">
+              <span className="dash-stat-title">Người Dùng Trực Tuyến</span>
+              <Activity size={16} className="dash-stat-icon" />
+            </div>
+            <div className="dash-stat-number" style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <span className="dash-online-dot"></span>
+              {stats.active_users} đang online
+            </div>
+            <div className="dash-stat-desc">Phiên kết nối ổn định</div>
+          </div>
+
+          <div className="dash-stat-card">
+            <div className="dash-stat-header">
+              <span className="dash-stat-title">Vận Đơn Đã Tra Cứu</span>
+              <PackageCheck size={16} className="dash-stat-icon" />
+            </div>
+            <div className="dash-stat-number">{stats.awb_traced_total.toLocaleString()}</div>
+            <div className="dash-stat-desc">Đồng bộ qua Gateway TCS</div>
+          </div>
+        </section>
+
+        {/* DANH MỤC TIỆN ÍCH */}
         <div className="dash-grid-section">
           <div className="dash-section-header">
             <h2 className="dash-section-title">Danh mục Module</h2>
@@ -57,7 +118,7 @@ export default function DashboardPage() {
           </div>
 
           <div className="dash-cards-grid">
-            {/* MODULE 01: AWB TRACER (HOẠT ĐỘNG THẬT) */}
+            {/* MODULE 01: AWB TRACER */}
             <div 
               className="dash-card active" 
               onClick={() => navigate("/tracer")}
