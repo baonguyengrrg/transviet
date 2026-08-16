@@ -72,7 +72,7 @@ export default function DemoPage() {
           <Link to="/" className="demo-back-btn">
             <ArrowLeft size={16} /> Trang chủ
           </Link>
-          <span className="demo-badge-nav">BẢN TRÌNH DIỄN DEMO</span>
+          <span className="demo-badge-nav">TRACER DEMO</span>
           <button onClick={() => navigate("/login")} className="demo-btn-login">
             Đăng nhập hệ thống
           </button>
@@ -193,7 +193,7 @@ export default function DemoPage() {
             </div>
             
             <p className="demo-modal-desc">
-              Hệ thống được thiết kế riêng cho các đội ngũ Ops & Logistics. Liên hệ trực tiếp với chúng tôi để kích hoạt tài khoản:
+              Hệ thống được thiết kế riêng cho các đội ngũ Ops & Logistics. Liên hệ trực tiếp với chúng tôi để kích hoạt tài khoản nếu doanh nghiệp của bạn có nhu cầu:
             </p>
 
             <div className="demo-modal-contact-list">
