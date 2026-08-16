@@ -54,18 +54,6 @@ export default function LoginPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
-  // Chatbot State
-  const [isChatOpen, setIsChatOpen] = useState(false);
-  const [chatInput, setChatInput] = useState("");
-  const [isChatLoading, setIsChatLoading] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: 1,
-      sender: "bot",
-      text: "Xin chào! Bạn có câu hỏi nào về hệ thống tra cứu vận đơn TCS AWB hay tài khoản truy cập không?",
-    },
-  ]);
-
   // --- Handlers ---
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

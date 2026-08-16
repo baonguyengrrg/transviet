@@ -4,6 +4,7 @@ import LoginPage from "./pages/LoginPage";
 import DashboardPage from "./pages/DashboardPage";
 import TracerPage from "./pages/TracerPage";
 import DemoPage from "./pages/DemoPage";
+import ChatWidget from "./components/ChatWidget"; // 1. Import component chatbot
 
 function ProtectedRoute({ children }: { children: JSX.Element }) {
   const isAuth = localStorage.getItem("isAuth") === "true";
@@ -13,17 +14,11 @@ function ProtectedRoute({ children }: { children: JSX.Element }) {
 export default function App() {
   return (
     <BrowserRouter>
+      {/* 2. Routes chuyển đổi giữa các trang */}
       <Routes>
-        {/* 1. Trang chủ công khai */}
         <Route path="/" element={<LandingPage />} />
-
-        {/* 2. Trang đăng nhập */}
         <Route path="/login" element={<LoginPage />} />
-
-        {/* 3. Trang Demo Showcase công khai */}
         <Route path="/demo" element={<DemoPage />} />
-
-        {/* 4. Dashboard chọn Module (Đã đăng nhập) */}
         <Route
           path="/dashboard"
           element={
@@ -32,8 +27,6 @@ export default function App() {
             </ProtectedRoute>
           }
         />
-
-        {/* 5. Tracer Page (Đã đăng nhập) */}
         <Route
           path="/tracer"
           element={
@@ -42,10 +35,11 @@ export default function App() {
             </ProtectedRoute>
           }
         />
-
-        {/* Mọi link sai đều về trang chủ */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+
+      {/* 3. Đặt ChatWidget ở đây để hiển thị nổi trên tất cả các trang */}
+      <ChatWidget />
     </BrowserRouter>
   );
 }

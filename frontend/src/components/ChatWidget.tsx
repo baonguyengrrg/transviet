@@ -2,10 +2,10 @@ import React, { useState, useRef, useEffect } from "react";
 import { MessageSquare, X, Send, Bot } from "lucide-react";
 import "./ChatWidget.css";
 
-const BACKEND_URL = 
-  (import.meta as any).env?.VITE_BACKEND_URL || 
-  (window.location.hostname === "localhost" 
-    ? "http://localhost:8000" 
+const BACKEND_URL =
+  (import.meta as any).env?.VITE_BACKEND_URL ||
+  (window.location.hostname === "localhost"
+    ? "http://localhost:8000"
     : "https://transviet.onrender.com");
 
 interface Message {
@@ -16,7 +16,7 @@ interface Message {
 export default function ChatWidget() {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
-    { sender: "bot", text: "Xin chào! Bạn cần hỗ trợ gì về thông tin vận đơn TCS và hệ thống?" }
+    { sender: "bot", text: "Xin chào! Mình có thể hỗ trợ gì về thông tin vận đơn TCS hay quy trình vận hành?" }
   ]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -26,7 +26,8 @@ export default function ChatWidget() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading]);
 
-  const handleSend = async () => {
+  const handleSend = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (!input.trim() || loading) return;
 
     const userText = input.trim();
@@ -41,9 +42,15 @@ export default function ChatWidget() {
         body: JSON.stringify({ message: userText }),
       });
       const data = await res.json();
-      setMessages((prev) => [...prev, { sender: "bot", text: data.reply || "Không nhận được phản hồi." }]);
+      setMessages((prev) => [
+        ...prev,
+        { sender: "bot", text: data.reply || "Không nhận được phản hồi từ trợ lý." }
+      ]);
     } catch {
-      setMessages((prev) => [...prev, { sender: "bot", text: "Lỗi kết nối tới máy chủ AI." }]);
+      setMessages((prev) => [
+        ...prev,
+        { sender: "bot", text: "Lỗi kết nối tới máy chủ AI Assistant." }
+      ]);
     } finally {
       setLoading(false);
     }
@@ -51,15 +58,21 @@ export default function ChatWidget() {
 
   return (
     <>
-      <button className="chat-float-btn" onClick={() => setIsOpen(!isOpen)} title="Hỗ trợ trực tuyến">
+      {/* Nút bấm tròn góc dưới phải */}
+      <button 
+        className="chat-float-btn" 
+        onClick={() => setIsOpen(!isOpen)} 
+        title="Trợ lý AI Hỗ trợ"
+      >
         {isOpen ? <X size={20} /> : <MessageSquare size={20} />}
       </button>
 
+      {/* Cửa sổ Chatbot dạng popup */}
       {isOpen && (
         <div className="chat-window">
           <div className="chat-header">
             <span style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-              <Bot size={15} /> TCS Assistant
+              <Bot size={15} /> TCS AI Assistant
             </span>
             <button className="chat-close-btn" onClick={() => setIsOpen(false)}>
               <X size={16} />
@@ -72,23 +85,26 @@ export default function ChatWidget() {
                 {m.text}
               </div>
             ))}
-            {loading && <div className="chat-msg bot" style={{ fontStyle: "italic", opacity: 0.7 }}>Đang xử lý...</div>}
+            {loading && (
+              <div className="chat-msg bot" style={{ fontStyle: "italic", opacity: 0.7 }}>
+                Đang xử lý phản hồi...
+              </div>
+            )}
             <div ref={messagesEndRef} />
           </div>
 
-          <div className="chat-input-area">
+          <form onSubmit={handleSend} className="chat-input-area">
             <input
               type="text"
               className="chat-input"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleSend()}
               placeholder="Nhập câu hỏi..."
             />
-            <button className="chat-send-btn" onClick={handleSend} disabled={loading}>
+            <button type="submit" className="chat-send-btn" disabled={loading}>
               <Send size={13} />
             </button>
-          </div>
+          </form>
         </div>
       )}
     </>
