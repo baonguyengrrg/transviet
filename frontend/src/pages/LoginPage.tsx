@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowRight, MessageSquare, X, Send, Eye, Bot } from "lucide-react";
+import { ArrowLeft, ArrowRight, MessageSquare, X, Send, Bot } from "lucide-react";
 import "./LoginPage.css";
 
 // ==========================================
@@ -78,7 +78,7 @@ export default function LoginPage() {
         password: password,
       });
 
-      // Lưu phiên đăng nhập chính thức
+      // Lưu phiên đăng nhập
       localStorage.setItem("isAuth", "true");
       localStorage.setItem("userRole", result.username || username.trim());
       localStorage.setItem("currentUser", result.username || username.trim());
@@ -90,11 +90,6 @@ export default function LoginPage() {
     } finally {
       setIsLoading(false);
     }
-  };
-
-  // Vào thẳng chế độ Demo cho khách (Guest)
-  const handleEnterDemo = () => {
-    navigate("/demo")
   };
 
   // Gửi câu hỏi đến Gemini API
@@ -180,16 +175,6 @@ export default function LoginPage() {
               <ArrowRight size={15} />
             </button>
           </form>
-
-          {/* Dải phân cách */}
-          <div className="login-divider">
-            <span>HOẶC</span>
-          </div>
-
-          {/* Nút dùng thử Demo */}
-          <button type="button" onClick={handleEnterDemo} className="login-demo-btn">
-            <Eye size={14} /> Tìm hiểu thêm
-          </button>
         </div>
       </main>
 
