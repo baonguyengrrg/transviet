@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import LandingPage from "./pages/LandingPage";
 import LoginPage from "./pages/LoginPage";
+import DashboardPage from "./pages/DashboardPage";
 import TracerPage from "./pages/TracerPage";
 import DemoPage from "./pages/DemoPage";
 
@@ -13,16 +14,26 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* 1. Trang chủ */}
+        {/* 1. Trang chủ công khai */}
         <Route path="/" element={<LandingPage />} />
 
         {/* 2. Trang đăng nhập */}
         <Route path="/login" element={<LoginPage />} />
 
-        {/* 3. Trang Demo Showcase (Công khai, không bọc ProtectedRoute) */}
+        {/* 3. Trang Demo Showcase công khai */}
         <Route path="/demo" element={<DemoPage />} />
 
-        {/* 4. Trang Tracer Vận hành (Chỉ cho phép khi đã đăng nhập) */}
+        {/* 4. Dashboard chọn Module (Đã đăng nhập) */}
+        <Route
+          path="/dashboard"
+          element={
+            <ProtectedRoute>
+              <DashboardPage />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* 5. Tracer Page (Đã đăng nhập) */}
         <Route
           path="/tracer"
           element={
@@ -32,7 +43,7 @@ export default function App() {
           }
         />
 
-        {/* 5. Fallback về trang chủ nếu gõ sai route */}
+        {/* Mọi link sai đều về trang chủ */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

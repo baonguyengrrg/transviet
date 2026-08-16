@@ -84,7 +84,7 @@ export default function LoginPage() {
       localStorage.setItem("currentUser", result.username || username.trim());
 
       // Chuyển hướng vào màn hình Tracer
-      navigate("/tracer");
+      navigate("/dashboard");
     } catch (err: any) {
       setErrorMessage(err.message || "Lỗi kết nối máy chủ.");
     } finally {
