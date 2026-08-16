@@ -201,7 +201,7 @@ export default function DemoPage() {
                 <PhoneCall size={16} />
                 <div>
                   <div className="demo-contact-label">Hotline Kỹ Thuật</div>
-                  <div className="demo-contact-val">+84 (0) 909 xxx xxx</div>
+                  <div className="demo-contact-val">+84 366314630</div>
                 </div>
               </div>
 
@@ -209,7 +209,7 @@ export default function DemoPage() {
                 <MessageCircle size={16} />
                 <div>
                   <div className="demo-contact-label">Zalo Hỗ Trợ Trực Tiếp</div>
-                  <div className="demo-contact-val">TransViet TCS Support</div>
+                  <div className="demo-contact-val">+84 366314630</div>
                 </div>
               </div>
 
@@ -217,7 +217,7 @@ export default function DemoPage() {
                 <Mail size={16} />
                 <div>
                   <div className="demo-contact-label">Email Liên Hệ</div>
-                  <div className="demo-contact-val">ops@transviet.com.vn</div>
+                  <div className="demo-contact-val">flowingman@gmail.com</div>
                 </div>
               </div>
             </div>
