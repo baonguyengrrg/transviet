@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowRight, MessageSquare, X, Send } from "lucide-react";
+import { ArrowLeft, ArrowRight, MessageSquare, X, Send, Eye, Bot } from "lucide-react";
 import "./LoginPage.css";
 
 // ==========================================
@@ -12,11 +12,14 @@ interface ChatMessage {
   text: string;
 }
 
-const BACKEND_URL = "https://transviet.onrender.com";
- 
+const BACKEND_URL = 
+  (import.meta as any).env?.VITE_BACKEND_URL || 
+  (window.location.hostname === "localhost" 
+    ? "http://localhost:8000" 
+    : "https://transviet.onrender.com");
 
 // ==========================================
-// 2. AUTH SERVICE (Tách biệt logic gọi API)
+// 2. AUTH SERVICE
 // ==========================================
 async function authenticateUser(credentials: { username: string; password: string }) {
   const response = await fetch(`${BACKEND_URL}/api/login`, {
@@ -54,11 +57,12 @@ export default function LoginPage() {
   // Chatbot State
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [chatInput, setChatInput] = useState("");
+  const [isChatLoading, setIsChatLoading] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 1,
       sender: "bot",
-      text: "Xin chào! Bạn cần hỗ trợ đăng nhập hay thông tin về AWB Tracer?",
+      text: "Xin chào! Bạn có câu hỏi nào về hệ thống tra cứu vận đơn TCS AWB hay tài khoản truy cập không?",
     },
   ]);
 
@@ -74,8 +78,9 @@ export default function LoginPage() {
         password: password,
       });
 
-      // Lưu phiên đăng nhập
+      // Lưu phiên đăng nhập chính thức
       localStorage.setItem("isAuth", "true");
+      localStorage.setItem("userRole", result.username || username.trim());
       localStorage.setItem("currentUser", result.username || username.trim());
 
       // Chuyển hướng vào màn hình Tracer
@@ -87,32 +92,44 @@ export default function LoginPage() {
     }
   };
 
-  const handleSendChat = (e: React.FormEvent) => {
+  // Vào thẳng chế độ Demo cho khách (Guest)
+  const handleEnterDemo = () => {
+    localStorage.setItem("isAuth", "true");
+    localStorage.setItem("userRole", "guest");
+    localStorage.setItem("currentUser", "Khách Trải Nghiệm");
+    navigate("/tracer");
+  };
+
+  // Gửi câu hỏi đến Gemini API
+  const handleSendChat = async (e: React.FormEvent) => {
     e.preventDefault();
     const query = chatInput.trim();
-    if (!query) return;
+    if (!query || isChatLoading) return;
 
-    // Append tin nhắn người dùng
     const userMsg: ChatMessage = { id: Date.now(), sender: "user", text: query };
     setMessages((prev) => [...prev, userMsg]);
     setChatInput("");
+    setIsChatLoading(true);
 
-    // Phản hồi tự động
-    setTimeout(() => {
-      let reply = "Hệ thống đã ghi nhận. Vui lòng liên hệ Admin qua email để cấp quyền.";
-      const lower = query.toLowerCase();
-
-      if (lower.includes("demo") || lower.includes("tài khoản") || lower.includes("test")) {
-        reply = "Tài khoản demo hiện tại: admin / 123";
-      } else if (lower.includes("tracer") || lower.includes("awb")) {
-        reply = "AWB Tracer cho phép theo dõi nhiều vận đơn hàng không TCS cùng lúc.";
-      }
-
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: query }),
+      });
+      const data = await res.json();
       setMessages((prev) => [
         ...prev,
-        { id: Date.now() + 1, sender: "bot", text: reply },
+        { id: Date.now() + 1, sender: "bot", text: data.reply || "Không nhận được phản hồi từ AI." },
       ]);
-    }, 400);
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        { id: Date.now() + 1, sender: "bot", text: "Lỗi kết nối máy chủ AI Assistant." },
+      ]);
+    } finally {
+      setIsChatLoading(false);
+    }
   };
 
   return (
@@ -137,7 +154,7 @@ export default function LoginPage() {
                 required
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="Tên người dùng"
+                placeholder="admin / ops_lead"
                 className="login-input"
                 autoComplete="username"
               />
@@ -166,6 +183,16 @@ export default function LoginPage() {
               <ArrowRight size={15} />
             </button>
           </form>
+
+          {/* Dải phân cách */}
+          <div className="login-divider">
+            <span>HOẶC</span>
+          </div>
+
+          {/* Nút dùng thử Demo */}
+          <button type="button" onClick={handleEnterDemo} className="login-demo-btn">
+            <Eye size={14} /> Dùng thử bản Demo (Khách)
+          </button>
         </div>
       </main>
 
@@ -182,13 +209,14 @@ export default function LoginPage() {
         inputValue={chatInput}
         onInputChange={setChatInput}
         onSubmit={handleSendChat}
+        isLoading={isChatLoading}
       />
     </div>
   );
 }
 
 // ==========================================
-// 4. SUB-COMPONENTS (Tách nhỏ giao diện)
+// 4. SUB-COMPONENTS
 // ==========================================
 
 function LoginHeader({ onBackHome }: { onBackHome: () => void }) {
@@ -209,6 +237,7 @@ interface ChatbotWidgetProps {
   inputValue: string;
   onInputChange: (val: string) => void;
   onSubmit: (e: React.FormEvent) => void;
+  isLoading: boolean;
 }
 
 function ChatbotWidget({
@@ -218,17 +247,20 @@ function ChatbotWidget({
   inputValue,
   onInputChange,
   onSubmit,
+  isLoading,
 }: ChatbotWidgetProps) {
   return (
     <>
-      <button className="chatbot-trigger" onClick={onToggle} title="Trợ lý hỗ trợ">
+      <button className="chatbot-trigger" onClick={onToggle} title="Trợ lý AI hỗ trợ">
         {isOpen ? <X size={20} /> : <MessageSquare size={20} />}
       </button>
 
       {isOpen && (
         <div className="chatbot-window">
           <div className="chatbot-header">
-            <span className="chatbot-header-title">Trợ lý hỗ trợ</span>
+            <span className="chatbot-header-title" style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
+              <Bot size={15} /> TCS AI Assistant
+            </span>
             <button className="chatbot-close-btn" onClick={onToggle}>
               <X size={16} />
             </button>
@@ -240,17 +272,22 @@ function ChatbotWidget({
                 {msg.text}
               </div>
             ))}
+            {isLoading && (
+              <div className="chatbot-bubble bot" style={{ fontStyle: "italic", opacity: 0.7 }}>
+                Đang phản hồi...
+              </div>
+            )}
           </div>
 
           <form onSubmit={onSubmit} className="chatbot-input-area">
             <input
               type="text"
-              placeholder="Nhập câu hỏi..."
+              placeholder="Hỏi về mã vận đơn, tình trạng hàng..."
               value={inputValue}
               onChange={(e) => onInputChange(e.target.value)}
               className="chatbot-input"
             />
-            <button type="submit" className="chatbot-send-btn">
+            <button type="submit" className="chatbot-send-btn" disabled={isLoading}>
               <Send size={13} />
             </button>
           </form>
