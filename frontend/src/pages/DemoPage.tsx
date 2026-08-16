@@ -112,42 +112,45 @@ export default function DemoPage() {
           </div>
 
           <div className="demo-table-card">
-            <table className="demo-table">
-              <thead>
-                <tr>
-                  <th style={{ width: "40px", textAlign: "center" }}>STT</th>
-                  <th>Mã AWB</th>
-                  <th>Trạng Thái</th>
-                  <th>Trạng Thái Bay</th>
-                  <th>Số Kiện</th>
-                  <th>Gross Weight</th>
-                  <th>Tên Hàng</th>
-                  <th>Thanh lý HQ</th>
-                  <th>Soi Chiếu</th>
-                  <th>Chặng Bay</th>
-                </tr>
-              </thead>
-              <tbody>
-                {MOCK_DEMO_DATA.map((row) => (
-                  <tr key={row.stt}>
-                    <td style={{ textAlign: "center", color: "#737373" }}>{row.stt}</td>
-                    <td style={{ fontWeight: 600, color: "#000000" }}>{row.awb}</td>
-                    <td>
-                      <span className="demo-badge-status">
-                        <CheckCircle2 size={11} /> {row.status}
-                      </span>
-                    </td>
-                    <td>{row.flightStatus}</td>
-                    <td>{row.pcs}</td>
-                    <td>{row.gw}</td>
-                    <td>{row.cargo}</td>
-                    <td>{row.customs}</td>
-                    <td>{row.xray}</td>
-                    <td>{row.org} → {row.des}</td>
+            {/* Vùng cuộn ngang bảng */}
+            <div className="demo-table-scroll-wrapper">
+              <table className="demo-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: "40px", textAlign: "center" }}>STT</th>
+                    <th>Mã AWB</th>
+                    <th>Trạng Thái</th>
+                    <th>Trạng Thái Bay</th>
+                    <th>Số Kiện</th>
+                    <th>Gross Weight</th>
+                    <th>Tên Hàng</th>
+                    <th>Thanh lý HQ</th>
+                    <th>Soi Chiếu</th>
+                    <th>Chặng Bay</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {MOCK_DEMO_DATA.map((row) => (
+                    <tr key={row.stt}>
+                      <td style={{ textAlign: "center", color: "#737373" }}>{row.stt}</td>
+                      <td style={{ fontWeight: 600, color: "#000000" }}>{row.awb}</td>
+                      <td>
+                        <span className="demo-badge-status">
+                          <CheckCircle2 size={11} /> {row.status}
+                        </span>
+                      </td>
+                      <td>{row.flightStatus}</td>
+                      <td>{row.pcs}</td>
+                      <td>{row.gw}</td>
+                      <td>{row.cargo}</td>
+                      <td>{row.customs}</td>
+                      <td>{row.xray}</td>
+                      <td>{row.org} → {row.des}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
             {/* Khung mờ báo hiệu khóa tính năng */}
             <div className="demo-lock-overlay">
