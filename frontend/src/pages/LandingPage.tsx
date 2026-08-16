@@ -22,7 +22,7 @@ export default function LandingPage() {
       <main className="mono-main">
         <span className="mono-tag">HỆ THỐNG TIỆN ÍCH KHAI THÁC NỘI BỘ</span>
         <h1 className="mono-headline">
-          Tối giản hoá.<br />Mọi tác vụ vận hành.
+          FLOWINGMAN<br />Tự động hóa mọi tác vụ vận hành.
         </h1>
         <p className="mono-subtitle">
           Nền tảng tập trung các công cụ tự động tra cứu, trích xuất chứng
