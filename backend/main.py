@@ -74,21 +74,6 @@ class TraceRequest(BaseModel):
     jwt_token: Optional[str] = ""
     citrix_cookie: Optional[str] = ""
 
-stats_counter = {
-    "total_visits": 1284,      # Giá trị khởi tạo mẫu
-    "active_users": 1,
-    "awb_traced_total": 5420
-}
-
-@app.get("/api/dashboard/stats")
-async def get_dashboard_stats():
-    # Tăng lượt truy cập mỗi khi dashboard tải dữ liệu
-    stats_counter["total_visits"] += 1
-    return {
-        "status": "success",
-        "data": stats_counter
-    }
-
 @app.get("/api/defaults")
 def get_defaults():
     return {"default_token": DEFAULT_TOKEN, "default_cookie": DEFAULT_COOKIE}
