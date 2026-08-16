@@ -2,8 +2,10 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import LandingPage from "./pages/LandingPage";
 import LoginPage from "./pages/LoginPage";
 import TracerPage from "./pages/TracerPage";
+import DemoPage from "./pages/DemoPage";
+import ChatWidget from "./components/ChatWidget";
 
-// Bảo vệ trang Tracer: Bắt buộc đăng nhập mới được vào
+// Khóa nghiêm ngặt: Chỉ ai đã đăng nhập tài khoản chính thức mới vào được Tracer thật
 function ProtectedRoute({ children }: { children: JSX.Element }) {
   const isAuth = localStorage.getItem("isAuth") === "true";
   return isAuth ? children : <Navigate to="/login" replace />;
@@ -15,6 +17,9 @@ export default function App() {
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
+        {/* Trang Demo Static công khai để quảng bá & giới thiệu */}
+        <Route path="/demo" element={<DemoPage />} />
+        {/* Trang Tracer chính thức cần tài khoản */}
         <Route
           path="/tracer"
           element={
@@ -23,9 +28,9 @@ export default function App() {
             </ProtectedRoute>
           }
         />
-        {/* Đường dẫn không tồn tại sẽ tự về trang chủ */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <ChatWidget />
     </BrowserRouter>
   );
 }

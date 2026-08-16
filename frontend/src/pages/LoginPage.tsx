@@ -94,10 +94,7 @@ export default function LoginPage() {
 
   // Vào thẳng chế độ Demo cho khách (Guest)
   const handleEnterDemo = () => {
-    localStorage.setItem("isAuth", "true");
-    localStorage.setItem("userRole", "guest");
-    localStorage.setItem("currentUser", "Khách Trải Nghiệm");
-    navigate("/tracer");
+    navigate("/demo")
   };
 
   // Gửi câu hỏi đến Gemini API
