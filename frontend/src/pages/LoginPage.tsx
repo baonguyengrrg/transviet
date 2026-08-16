@@ -94,7 +94,7 @@ export default function LoginPage() {
 
   // Vào thẳng chế độ Demo cho khách (Guest)
   const handleEnterDemo = () => {
-    navigate("/DemoPage")
+    navigate("/demo")
   };
 
   // Gửi câu hỏi đến Gemini API
