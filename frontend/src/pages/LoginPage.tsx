@@ -94,7 +94,7 @@ export default function LoginPage() {
 
   // Vào thẳng chế độ Demo cho khách (Guest)
   const handleEnterDemo = () => {
-    navigate("/demo")
+    navigate("/DemoPage")
   };
 
   // Gửi câu hỏi đến Gemini API
@@ -188,7 +188,7 @@ export default function LoginPage() {
 
           {/* Nút dùng thử Demo */}
           <button type="button" onClick={handleEnterDemo} className="login-demo-btn">
-            <Eye size={14} /> Dùng thử bản Demo (Khách)
+            <Eye size={14} /> Tìm hiểu thêm
           </button>
         </div>
       </main>
