@@ -146,7 +146,7 @@ export default function LoginPage() {
                 required
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="admin / ops_lead"
+                placeholder="username"
                 className="login-input"
                 autoComplete="username"
               />
