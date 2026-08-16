@@ -35,7 +35,8 @@ app.add_middleware(
 USERS_CREDENTIALS = {
     "admin": "123",
     "ops_lead": "tcs@2026_lead",
-    "guest": "demologistics"
+    "guest": "demologistics",
+    "ops_mem": "tcs@2026_mem"
 }
 
 class LoginPayload(BaseModel):
