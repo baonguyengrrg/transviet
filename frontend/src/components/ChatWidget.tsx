@@ -1,0 +1,96 @@
+import React, { useState, useRef, useEffect } from "react";
+import { MessageSquare, X, Send, Bot } from "lucide-react";
+import "./ChatWidget.css";
+
+const BACKEND_URL = 
+  (import.meta as any).env?.VITE_BACKEND_URL || 
+  (window.location.hostname === "localhost" 
+    ? "http://localhost:8000" 
+    : "https://transviet.onrender.com");
+
+interface Message {
+  sender: "user" | "bot";
+  text: string;
+}
+
+export default function ChatWidget() {
+  const [isOpen, setIsOpen] = useState(false);
+  const [messages, setMessages] = useState<Message[]>([
+    { sender: "bot", text: "Xin chào! Bạn cần hỗ trợ gì về thông tin vận đơn TCS và hệ thống?" }
+  ]);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, loading]);
+
+  const handleSend = async () => {
+    if (!input.trim() || loading) return;
+
+    const userText = input.trim();
+    setInput("");
+    setMessages((prev) => [...prev, { sender: "user", text: userText }]);
+    setLoading(true);
+
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: userText }),
+      });
+      const data = await res.json();
+      setMessages((prev) => [...prev, { sender: "bot", text: data.reply || "Không nhận được phản hồi." }]);
+    } catch {
+      setMessages((prev) => [...prev, { sender: "bot", text: "Lỗi kết nối tới máy chủ AI." }]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <>
+      <button className="chat-float-btn" onClick={() => setIsOpen(!isOpen)} title="Hỗ trợ trực tuyến">
+        {isOpen ? <X size={20} /> : <MessageSquare size={20} />}
+      </button>
+
+      {isOpen && (
+        <div className="chat-window">
+          <div className="chat-header">
+            <span style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+              <Bot size={15} /> TCS Assistant
+            </span>
+            <button className="chat-close-btn" onClick={() => setIsOpen(false)}>
+              <X size={16} />
+            </button>
+          </div>
+
+          <div className="chat-messages">
+            {messages.map((m, idx) => (
+              <div key={idx} className={`chat-msg ${m.sender}`}>
+                {m.text}
+              </div>
+            ))}
+            {loading && <div className="chat-msg bot" style={{ fontStyle: "italic", opacity: 0.7 }}>Đang xử lý...</div>}
+            <div ref={messagesEndRef} />
+          </div>
+
+          <div className="chat-input-area">
+            <input
+              type="text"
+              className="chat-input"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && handleSend()}
+              placeholder="Nhập câu hỏi..."
+            />
+            <button className="chat-send-btn" onClick={handleSend} disabled={loading}>
+              <Send size={13} />
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
