@@ -4,7 +4,8 @@ import LoginPage from "./pages/LoginPage";
 import DashboardPage from "./pages/DashboardPage";
 import TracerPage from "./pages/TracerPage";
 import DemoPage from "./pages/DemoPage";
-import { Chatbot } from "./components/ChatWidget";
+import ChatWidget from "./components/ChatWidget";
+
 
 function ProtectedRoute({ children }: { children: JSX.Element }) {
   const isAuth = localStorage.getItem("isAuth") === "true";
