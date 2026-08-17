@@ -1,11 +1,18 @@
 import os
-from fastapi import FastAPI
+import json
+import asyncio
+from typing import Optional, List
+
+from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 import google.generativeai as genai
 
-
-GEMINI_API_KEY = "AQ.Ab8RN6LvtxKGdD9PFupkLna7SPswOMmO57buCcXUYiZ8Dl_geQ" 
+# ==========================================
+# CẤU HÌNH GEMINI AI
+# ==========================================
+GEMINI_API_KEY = "AQ.Ab8RN6LvtxKGdD9PFupkLna7SPswOMmO57buCcXUYiZ8Dl_geQ"
 genai.configure(api_key=GEMINI_API_KEY)
 
 app = FastAPI(title="TCS AWB API Gateway", version="0.1.0")
@@ -18,10 +25,13 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# ==========================================
+# PHẦN 0: CHATBOT AI ASSISTANT
+# ==========================================
 class FileData(BaseModel):
     name: str
     mime_type: str
-    data: str  # Base64 string (đã bỏ prefix data:*/*;base64,)
+    data: str  # Base64 string
 
 class ChatRequest(BaseModel):
     message: str
@@ -33,15 +43,13 @@ async def chat_endpoint(req: ChatRequest):
         model = genai.GenerativeModel("gemini-3.1-flash-lite")
         contents = []
 
-        # Nếu có đính kèm file (PDF, hình ảnh, text...)
         if req.file:
             contents.append({
                 "mime_type": req.file.mime_type,
                 "data": req.file.data
             })
 
-        # Thêm prompt / câu hỏi của người dùng
-        prompt = req.message if req.message else "Hãy phân tích nội dung file đính kèm này."
+        prompt = req.message.strip() if req.message else "Hãy phân tích nội dung file đính kèm này."
         contents.append(prompt)
 
         response = model.generate_content(contents)
@@ -75,7 +83,6 @@ def login_api(payload: LoginPayload):
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Tài khoản hoặc mật khẩu không chính xác."
     )
-
 
 # ==========================================
 # PHẦN 2: CẤU HÌNH & TRA CỨU AWB TCS (SSE STREAM)
@@ -149,9 +156,8 @@ async def trace_stream_endpoint(req: TraceRequest):
                         yield f"data: {json.dumps({'type': 'progress', 'current': i+1, 'total': total, 'log': '⛔ Dừng sớm: Sai Token/Cookie!'}, ensure_ascii=False)}\n\n"
                         break
 
-            await asyncio.sleep(0.3)  # Giãn cách tránh spam gateway
+            await asyncio.sleep(0.3)
 
-        # Gửi toàn bộ dữ liệu bảng kết quả cuối cùng & tín hiệu hoàn tất
         yield f"data: {json.dumps({'type': 'complete', 'results': all_results}, ensure_ascii=False)}\n\n"
         yield "data: [DONE]\n\n"
 
