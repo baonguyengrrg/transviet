@@ -4,8 +4,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import google.generativeai as genai
 
-# Gán trực tiếp API key của bạn
-GEMINI_API_KEY = "AQ.Ab8RN6LvtxKGdD9PFupkLna7SPswOMmO57buCcXUYiZ8Dl_geQ"  # <-- Thay API key của bạn vào đây
+
+GEMINI_API_KEY = "AQ.Ab8RN6LvtxKGdD9PFupkLna7SPswOMmO57buCcXUYiZ8Dl_geQ" 
 genai.configure(api_key=GEMINI_API_KEY)
 
 app = FastAPI(title="TCS AWB API Gateway", version="0.1.0")
@@ -18,28 +18,36 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+class FileData(BaseModel):
+    name: str
+    mime_type: str
+    data: str  # Base64 string (đã bỏ prefix data:*/*;base64,)
+
 class ChatRequest(BaseModel):
     message: str
+    file: Optional[FileData] = None
 
 @app.post("/api/chat", tags=["Chatbot"])
 async def chat_endpoint(req: ChatRequest):
     try:
-        model = genai.GenerativeModel("gemini-3.1-flash-lite")
-        response = model.generate_content(req.message)
+        model = genai.GenerativeModel("gemini-1.5-flash-latest")
+        contents = []
+
+        # Nếu có đính kèm file (PDF, hình ảnh, text...)
+        if req.file:
+            contents.append({
+                "mime_type": req.file.mime_type,
+                "data": req.file.data
+            })
+
+        # Thêm prompt / câu hỏi của người dùng
+        prompt = req.message if req.message else "Hãy phân tích nội dung file đính kèm này."
+        contents.append(prompt)
+
+        response = model.generate_content(contents)
         return {"reply": response.text}
     except Exception as e:
-        return {"reply": f"Lỗi: {str(e)}"}
-
-# Các endpoint cũ của bạn (login, defaults, trace/stream...) giữ nguyên phía dưới= FastAPI(title="TCS AWB API Gateway")
-
-# 1. Cấu hình CORS cho phép React frontend kết nối
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+        return {"reply": f"Lỗi xử lý file/AI: {str(e)}"}
 
 # ==========================================
 # PHẦN 1: TÀI KHOẢN & XÁC THỰC ĐĂNG NHẬP
