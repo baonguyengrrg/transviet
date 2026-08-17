@@ -30,7 +30,7 @@ class ChatRequest(BaseModel):
 @app.post("/api/chat", tags=["Chatbot"])
 async def chat_endpoint(req: ChatRequest):
     try:
-        model = genai.GenerativeModel("gemini-1.5-flash-latest")
+        model = genai.GenerativeModel("gemini-3.1-flash-lite")
         contents = []
 
         # Nếu có đính kèm file (PDF, hình ảnh, text...)
