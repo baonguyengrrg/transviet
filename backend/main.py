@@ -24,7 +24,7 @@ class ChatRequest(BaseModel):
 @app.post("/api/chat", tags=["Chatbot"])
 async def chat_endpoint(req: ChatRequest):
     try:
-        model = genai.GenerativeModel("gemini-1.5-flash")
+        model = genai.GenerativeModel("gemini-3.1-flash-lite")
         response = model.generate_content(req.message)
         return {"reply": response.text}
     except Exception as e:
