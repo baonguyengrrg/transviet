@@ -1,48 +1,25 @@
 import os
-from pathlib import Path
-from dotenv import load_dotenv
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter
 from pydantic import BaseModel
+from dotenv import load_dotenv
 import google.generativeai as genai
-from google.genai import types
 
+# Cấu hình API Key
 api_key="AQ.Ab8RN6LvtxKGdD9PFupkLna7SPswOMmO57buCcXUYiZ8Dl_geQ"
-router=APIRouter(prefix="/api",tags=["Chatbot"])
-#nhan du lieu
+
+if api_key:
+    genai.configure(api_key=api_key)
+
+router = APIRouter(prefix="/api", tags=["Chatbot"])
+
 class ChatRequest(BaseModel):
     message: str
 
-router = APIRouter(prefix="/api", tags=["Chatbot"])
-#xu ly chat
 @router.post("/chat")
-async def chat_endpoint(payload: ChatRequest):
-    if not client:
-        raise HTTPException("status.HTTP_500_INTERNAL_SERVER_ERROR")
-
-    user_text = payload.message.strip()
-    if not user_text:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Nội dung tin nhắn không được để trống."
-        )
-
+async def chat_endpoint(req: ChatRequest):
     try:
-        response = client.models.generate_content(
-            model="gemini-3.1-flash-lite",
-            contents=user_text,
-            config=types.GenerateContentConfig(
-                temperature=0.3,
-            )
-        )
-
-        return {
-            "status": "success",
-            "reply": response.text
-        }
-
+        model = genai.GenerativeModel("gemini-1.5-flash")
+        response = model.generate_content(req.message)
+        return {"reply": response.text}
     except Exception as e:
-        print(f"Lỗi gọi Gemini API: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Không thể kết nối tới AI Assistant."
-        )
+        return {"reply": f"Lỗi xử lý: {str(e)}"}
