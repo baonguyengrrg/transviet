@@ -48,7 +48,7 @@ export const ChatWidget: React.FC = () => {
     setIsLoading(true);
 
     try {
-      const response = await fetch('http://localhost:8000/api/chat', {
+      const response = await fetch("https://transviet.onrender.com", {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
