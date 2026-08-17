@@ -1,21 +1,14 @@
-import os
-import time
-import json
-import asyncio
-from typing import List, Optional
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
-from chatbot import router as chatbot_router
+import google.generativeai as genai
 
-# 1. Gán trực tiếp API key tại đây
-GEMINI_API_KEY = "AQ.Ab8RN6LvtxKGdD9PFupkLna7SPswOMmO57buCcXUYiZ8Dl_geQ"  
+# Gán trực tiếp API key của bạn
+GEMINI_API_KEY = "AQ.Ab8RN6LvtxKGdD9PFupkLna7SPswOMmO57buCcXUYiZ8Dl_geQ"  # <-- Thay API key của bạn vào đây
 genai.configure(api_key=GEMINI_API_KEY)
 
 app = FastAPI(title="TCS AWB API Gateway", version="0.1.0")
 
-# 2. CORS mở cho mọi nguồn
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -24,19 +17,17 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# 3. Model request
 class ChatRequest(BaseModel):
     message: str
 
-# 4. Endpoint Chatbot trực tiếp
 @app.post("/api/chat", tags=["Chatbot"])
 async def chat_endpoint(req: ChatRequest):
     try:
-        model = genai.GenerativeModel("gemini-3.1-flash-lite")
+        model = genai.GenerativeModel("gemini-1.5-flash")
         response = model.generate_content(req.message)
         return {"reply": response.text}
     except Exception as e:
-        return {"reply": f"Lỗi xử lý AI: {str(e)}"}
+        return {"reply": f"Lỗi: {str(e)}"}
 
 # Các endpoint cũ của bạn (login, defaults, trace/stream...) giữ nguyên phía dưới= FastAPI(title="TCS AWB API Gateway")
 
