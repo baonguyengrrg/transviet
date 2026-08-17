@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { MessageSquare, X, Send, Bot, User, Loader2 } from 'lucide-react';
+import { MessageSquare, X, ArrowUp, Loader2 } from 'lucide-react';
+import './ChatWidget.css';
 
 interface Message {
   id: string;
@@ -15,25 +16,20 @@ export const ChatWidget: React.FC = () => {
     {
       id: 'welcome',
       sender: 'bot',
-      text: 'Xin chào! Tôi là Trợ lý AI. Tôi có thể giúp gì cho bạn hôm nay?',
+      text: 'Xin chào! Tôi có thể giúp gì cho tác vụ logistics của bạn hôm nay?',
     },
   ]);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
-
   useEffect(() => {
     if (isOpen) {
-      scrollToBottom();
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
   }, [messages, isOpen]);
 
   const handleSendMessage = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-
     const userText = input.trim();
     if (!userText || isLoading) return;
 
@@ -48,142 +44,105 @@ export const ChatWidget: React.FC = () => {
     setIsLoading(true);
 
     try {
-      const response = await fetch("https://transviet.onrender.com/api/chat", {
+      const response = await fetch('https://transviet.onrender.com/api/chat', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: userText }),
       });
 
-      if (!response.ok) {
-        throw new Error(`HTTP error! Status: ${response.status}`);
-      }
-
       const data = await response.json();
-
-      const botMsg: Message = {
-        id: (Date.now() + 1).toString(),
-        sender: 'bot',
-        text: data.reply || 'Không có phản hồi từ máy chủ.',
-      };
-      setMessages((prev) => [...prev, botMsg]);
-    } catch (error) {
-      console.error('Chat error:', error);
-      const errorMsg: Message = {
-        id: (Date.now() + 1).toString(),
-        sender: 'bot',
-        text: 'Xin lỗi, đã có lỗi kết nối tới máy chủ. Vui lòng thử lại sau!',
-      };
-      setMessages((prev) => [...prev, errorMsg]);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: (Date.now() + 1).toString(),
+          sender: 'bot',
+          text: data.reply || 'Không có phản hồi từ hệ thống.',
+        },
+      ]);
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: (Date.now() + 1).toString(),
+          sender: 'bot',
+          text: 'Không thể kết nối với máy chủ. Vui lòng thử lại sau.',
+        },
+      ]);
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div style={{ position: 'fixed', bottom: '24px', right: '24px', zIndex: 9999 }}>
+    <>
       {/* Nút Toggle mở Chat */}
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
-          className="flex items-center justify-center w-14 h-14 bg-blue-600 hover:bg-blue-700 text-white rounded-full shadow-xl transition-all duration-300 transform hover:scale-105"
+          className="chat-float-btn"
+          aria-label="Open Chat"
         >
-          <MessageSquare className="w-6 h-6" />
+          <MessageSquare size={22} strokeWidth={2.2} />
         </button>
       )}
 
-      {/* Khung cửa sổ Chat */}
+      {/* Cửa sổ Chat */}
       {isOpen && (
-        <div className="w-[360px] sm:w-[400px] h-[520px] bg-white rounded-2xl shadow-2xl flex flex-col border border-gray-200 overflow-hidden">
+        <div className="chat-window">
           {/* Header */}
-          <div className="bg-blue-600 text-white px-4 py-3 flex items-center justify-between shadow-md">
-            <div className="flex items-center gap-2">
-              <div className="p-1.5 bg-blue-500 rounded-full">
-                <Bot className="w-5 h-5 text-white" />
-              </div>
+          <div className="chat-header">
+            <div className="chat-header-info">
               <div>
-                <h3 className="font-semibold text-sm">AI Logistics Assistant</h3>
-                <p className="text-[11px] text-blue-100 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 bg-green-400 rounded-full inline-block"></span>
-                  Trực tuyến
-                </p>
+                <div className="chat-header-title">Trợ lý Logistics</div>
+                <div className="chat-header-status">
+                  <span className="chat-status-dot" /> Sẵn sàng hỗ trợ
+                </div>
               </div>
             </div>
             <button
               onClick={() => setIsOpen(false)}
-              className="text-blue-100 hover:text-white p-1 rounded-lg hover:bg-blue-500 transition-colors"
+              className="chat-close-btn"
+              aria-label="Close"
             >
-              <X className="w-5 h-5" />
+              <X size={16} strokeWidth={2.5} />
             </button>
           </div>
 
-          {/* Messages list */}
-          <div className="flex-1 p-4 overflow-y-auto bg-gray-50 space-y-3">
+          {/* Danh sách tin nhắn */}
+          <div className="chat-messages">
             {messages.map((msg) => (
-              <div
-                key={msg.id}
-                className={`flex gap-2 ${
-                  msg.sender === 'user' ? 'justify-end' : 'justify-start'
-                }`}
-              >
-                {msg.sender === 'bot' && (
-                  <div className="w-7 h-7 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
-                    <Bot className="w-4 h-4" />
-                  </div>
-                )}
-
-                <div
-                  className={`max-w-[75%] p-3 rounded-2xl text-sm leading-relaxed whitespace-pre-line shadow-sm ${
-                    msg.sender === 'user'
-                      ? 'bg-blue-600 text-white rounded-br-none'
-                      : 'bg-white text-gray-800 border border-gray-100 rounded-bl-none'
-                  }`}
-                >
-                  {msg.text}
-                </div>
-
-                {msg.sender === 'user' && (
-                  <div className="w-7 h-7 bg-gray-200 text-gray-600 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
-                    <User className="w-4 h-4" />
-                  </div>
-                )}
+              <div key={msg.id} className={`chat-msg ${msg.sender}`}>
+                {msg.text}
               </div>
             ))}
-
             {isLoading && (
-              <div className="flex gap-2 items-center text-gray-500 text-xs italic pl-2">
-                <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
-                <span>Trợ lý đang phản hồi...</span>
+              <div className="chat-msg bot" style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#86868b' }}>
+                <Loader2 size={14} className="animate-spin" /> Đang soạn phản hồi...
               </div>
             )}
-
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Input Footer */}
-          <form
-            onSubmit={handleSendMessage}
-            className="p-3 bg-white border-t border-gray-100 flex items-center gap-2"
-          >
+          {/* Input Form */}
+          <form onSubmit={handleSendMessage} className="chat-input-area">
             <input
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Nhập tin nhắn..."
-              className="flex-1 px-4 py-2 border border-gray-200 rounded-full text-sm focus:outline-none focus:border-blue-500 bg-gray-50 focus:bg-white transition-all"
+              placeholder="Nhập nội dung cần tra cứu..."
+              className="chat-input"
             />
             <button
               type="submit"
               disabled={!input.trim() || isLoading}
-              className="w-9 h-9 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 text-white rounded-full flex items-center justify-center transition-colors shadow-sm"
+              className="chat-send-btn"
             >
-              <Send className="w-4 h-4" />
+              <ArrowUp size={18} strokeWidth={2.5} />
             </button>
           </form>
         </div>
       )}
-    </div>
+    </>
   );
 };
 
