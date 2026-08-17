@@ -9,22 +9,36 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from chatbot import router as chatbot_router
 
+# 1. Gán trực tiếp API key tại đây
+GEMINI_API_KEY = "AQ.Ab8RN6LvtxKGdD9PFupkLna7SPswOMmO57buCcXUYiZ8Dl_geQ"  
+genai.configure(api_key=GEMINI_API_KEY)
+
 app = FastAPI(title="TCS AWB API Gateway", version="0.1.0")
 
-# 2. Đăng ký router chatbot vào app chính
-app.include_router(chatbot_router)
-
-# Import logic nghiệp vụ cào TCS từ file tcs_core.py
-from tcs_core import (
-    clean_split_awb,
-    track_tcs_awb,
-    track_tcs_acceptance,
-    parse_shipment_items,
-    parse_acceptance_info,
-    reorder_row
+# 2. CORS mở cho mọi nguồn
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
-app = FastAPI(title="TCS AWB API Gateway")
+# 3. Model request
+class ChatRequest(BaseModel):
+    message: str
+
+# 4. Endpoint Chatbot trực tiếp
+@app.post("/api/chat", tags=["Chatbot"])
+async def chat_endpoint(req: ChatRequest):
+    try:
+        model = genai.GenerativeModel("gemini-3.1-flash-lite")
+        response = model.generate_content(req.message)
+        return {"reply": response.text}
+    except Exception as e:
+        return {"reply": f"Lỗi xử lý AI: {str(e)}"}
+
+# Các endpoint cũ của bạn (login, defaults, trace/stream...) giữ nguyên phía dưới= FastAPI(title="TCS AWB API Gateway")
 
 # 1. Cấu hình CORS cho phép React frontend kết nối
 app.add_middleware(
