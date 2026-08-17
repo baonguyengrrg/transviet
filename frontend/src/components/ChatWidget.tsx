@@ -7,7 +7,7 @@ interface Message {
   text: string;
 }
 
-export const Chatbot: React.FC = () => {
+export const ChatWidget: React.FC = () => {
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const [input, setInput] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -21,7 +21,6 @@ export const Chatbot: React.FC = () => {
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  // Tự động cuộn xuống tin nhắn mới nhất
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
@@ -38,7 +37,6 @@ export const Chatbot: React.FC = () => {
     const userText = input.trim();
     if (!userText || isLoading) return;
 
-    // 1. Thêm tin nhắn của user vào UI ngay lập tức
     const userMsg: Message = {
       id: Date.now().toString(),
       sender: 'user',
@@ -50,7 +48,6 @@ export const Chatbot: React.FC = () => {
     setIsLoading(true);
 
     try {
-      // 2. Gọi API Backend FastAPI
       const response = await fetch('http://localhost:8000/api/chat', {
         method: 'POST',
         headers: {
@@ -65,7 +62,6 @@ export const Chatbot: React.FC = () => {
 
       const data = await response.json();
 
-      // 3. Nhận phản hồi từ Bot và hiển thị
       const botMsg: Message = {
         id: (Date.now() + 1).toString(),
         sender: 'bot',
@@ -77,7 +73,7 @@ export const Chatbot: React.FC = () => {
       const errorMsg: Message = {
         id: (Date.now() + 1).toString(),
         sender: 'bot',
-        text: ' Xin lỗi, đã có lỗi kết nối tới máy chủ. Vui lòng thử lại sau!',
+        text: 'Xin lỗi, đã có lỗi kết nối tới máy chủ. Vui lòng thử lại sau!',
       };
       setMessages((prev) => [...prev, errorMsg]);
     } finally {
@@ -86,8 +82,8 @@ export const Chatbot: React.FC = () => {
   };
 
   return (
-    <div className="fixed bottom-6 right-6 z-50">
-      {/* Nút tròn Toggle Mở/Đóng Chat */}
+    <div style={{ position: 'fixed', bottom: '24px', right: '24px', zIndex: 9999 }}>
+      {/* Nút Toggle mở Chat */}
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
@@ -97,7 +93,7 @@ export const Chatbot: React.FC = () => {
         </button>
       )}
 
-      {/* Cửa sổ Hộp thoại Chat */}
+      {/* Khung cửa sổ Chat */}
       {isOpen && (
         <div className="w-[360px] sm:w-[400px] h-[520px] bg-white rounded-2xl shadow-2xl flex flex-col border border-gray-200 overflow-hidden">
           {/* Header */}
@@ -122,7 +118,7 @@ export const Chatbot: React.FC = () => {
             </button>
           </div>
 
-          {/* Body: Danh sách tin nhắn */}
+          {/* Messages list */}
           <div className="flex-1 p-4 overflow-y-auto bg-gray-50 space-y-3">
             {messages.map((msg) => (
               <div
@@ -155,7 +151,6 @@ export const Chatbot: React.FC = () => {
               </div>
             ))}
 
-            {/* Trạng thái Loading */}
             {isLoading && (
               <div className="flex gap-2 items-center text-gray-500 text-xs italic pl-2">
                 <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
@@ -166,7 +161,7 @@ export const Chatbot: React.FC = () => {
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Footer: Input gửi tin nhắn */}
+          {/* Input Footer */}
           <form
             onSubmit={handleSendMessage}
             className="p-3 bg-white border-t border-gray-100 flex items-center gap-2"
@@ -192,4 +187,4 @@ export const Chatbot: React.FC = () => {
   );
 };
 
-export default Chatbot
+export default ChatWidget;
