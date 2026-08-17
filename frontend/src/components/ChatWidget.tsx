@@ -24,7 +24,7 @@ export const ChatWidget: React.FC = () => {
     {
       id: 'welcome',
       sender: 'bot',
-      text: 'Xin chào! Tôi có thể hỗ trợ bạn tra cứu hoặc phân tích tài liệu/hình ảnh đính kèm.',
+      text: 'Xin chào! Tôi có thể hỗ trợ bạn tra cứu lộ trình hoặc phân tích tài liệu/hình ảnh đính kèm.',
     },
   ]);
 
@@ -37,14 +37,12 @@ export const ChatWidget: React.FC = () => {
     }
   }, [messages, isOpen]);
 
-  // Xử lý chọn file và convert sang Base64
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFile = e.target.files?.[0];
     if (!selectedFile) return;
 
-    // Giới hạn dung lượng < 10MB cho inline upload
     if (selectedFile.size > 10 * 1024 * 1024) {
-      alert("Vui lòng chọn file dung lượng nhỏ hơn 10MB");
+      alert('Vui lòng chọn file dung lượng nhỏ hơn 10MB');
       return;
     }
 
@@ -92,6 +90,10 @@ export const ChatWidget: React.FC = () => {
         }),
       });
 
+      if (!response.ok) {
+        throw new Error(`HTTP error! Status: ${response.status}`);
+      }
+
       const data = await response.json();
       setMessages((prev) => [
         ...prev,
@@ -107,7 +109,7 @@ export const ChatWidget: React.FC = () => {
         {
           id: (Date.now() + 1).toString(),
           sender: 'bot',
-          text: 'Lỗi kết nối tới máy chủ. Vui lòng thử lại!',
+          text: 'Không thể kết nối với máy chủ. Vui lòng thử lại sau.',
         },
       ]);
     } finally {
@@ -133,27 +135,29 @@ export const ChatWidget: React.FC = () => {
           <div className="chat-header">
             <div className="chat-header-info">
               <div>
-                <div className="chat-header-title">Trợ lý Phân tích & Logistics</div>
+                <div className="chat-header-title">Trợ lý Logistics</div>
                 <div className="chat-header-status">
-                  <span className="chat-status-dot" /> Sẵn sàng xử lý file
+                  <span className="chat-status-dot" /> Sẵn sàng hỗ trợ
                 </div>
               </div>
             </div>
             <button
               onClick={() => setIsOpen(false)}
               className="chat-close-btn"
+              aria-label="Close"
             >
               <X size={16} strokeWidth={2.5} />
             </button>
           </div>
 
-          {/* Body */}
+          {/* Body: Messages List */}
           <div className="chat-messages">
             {messages.map((msg) => (
               <div key={msg.id} className={`chat-msg ${msg.sender}`}>
                 {msg.fileName && (
                   <div className="chat-file-tag">
-                    <FileText size={12} /> {msg.fileName}
+                    <FileText size={12} />
+                    <span>{msg.fileName}</span>
                   </div>
                 )}
                 {msg.text}
@@ -161,18 +165,18 @@ export const ChatWidget: React.FC = () => {
             ))}
             {isLoading && (
               <div className="chat-msg bot" style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#86868b' }}>
-                <Loader2 size={14} className="animate-spin" /> AI đang phân tích dữ liệu...
+                <Loader2 size={14} className="animate-spin" /> Đang xử lý dữ liệu...
               </div>
             )}
             <div ref={messagesEndRef} />
           </div>
 
-          {/* File Attachment Preview */}
+          {/* Attachment Preview Chip */}
           {file && (
             <div className="chat-attachment-preview">
               <div className="chat-attachment-chip">
                 <FileText size={13} />
-                <span className="truncate max-w-[200px]">{file.name}</span>
+                <span className="truncate max-w-[180px]">{file.name}</span>
                 <button type="button" onClick={() => setFile(null)}>
                   <X size={13} />
                 </button>
@@ -180,7 +184,7 @@ export const ChatWidget: React.FC = () => {
             </div>
           )}
 
-          {/* Footer Input */}
+          {/* Footer: Input Form */}
           <form onSubmit={handleSendMessage} className="chat-input-area">
             <input
               type="file"
@@ -193,7 +197,7 @@ export const ChatWidget: React.FC = () => {
               type="button"
               onClick={() => fileInputRef.current?.click()}
               className="chat-attach-btn"
-              title="Đính kèm tài liệu hoặc ảnh"
+              title="Đính kèm tài liệu"
             >
               <Paperclip size={18} />
             </button>
@@ -202,7 +206,7 @@ export const ChatWidget: React.FC = () => {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Nhập yêu cầu hoặc mô tả file..."
+              placeholder="Nhập nội dung cần tra cứu..."
               className="chat-input"
             />
 
@@ -210,6 +214,7 @@ export const ChatWidget: React.FC = () => {
               type="submit"
               disabled={(!input.trim() && !file) || isLoading}
               className="chat-send-btn"
+              aria-label="Send"
             >
               <ArrowUp size={18} strokeWidth={2.5} />
             </button>
