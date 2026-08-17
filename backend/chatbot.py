@@ -7,6 +7,7 @@ from google import genai
 from google.genai import types
 
 api_key="AQ.Ab8RN6LvtxKGdD9PFupkLna7SPswOMmO57buCcXUYiZ8Dl_geQ"
+router=APIRouter(prefix="/api",tags=["Chatbot"])
 #nhan du lieu
 class ChatRequest(BaseModel):
     message: str

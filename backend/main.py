@@ -9,6 +9,9 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from chatbot import router as chatbot_router
 
+app = FastAPI(title="TCS AWB API Gateway", version="0.1.0")
+
+# 2. Đăng ký router chatbot vào app chính
 app.include_router(chatbot_router)
 
 # Import logic nghiệp vụ cào TCS từ file tcs_core.py
