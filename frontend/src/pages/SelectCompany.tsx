@@ -1,6 +1,6 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
-import "./SelectCom.css";
+import "./SelectCompany.css";
 
 interface Company {
   id: string;
