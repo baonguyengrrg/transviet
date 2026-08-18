@@ -1,100 +1,60 @@
-import os
-import re
-import json
+"""backend/main.py — Hệ thống API Gateway & Quản trị Tự động hóa Logistics TCS.
+
+Bao gồm các phân hệ:
+1. AI Assistant Chatbot (Tích hợp Google Gemini & Xử lý tệp đa phương tiện).
+2. Authentication & Quản lý phiên truy cập.
+3. Bộ điều phối Tra cứu Gateway TCS thời gian thực (SSE Streaming).
+"""
+
+from __future__ import annotations
+
 import asyncio
 import datetime
-from typing import Optional, List, Dict, Any, Tuple
+import json
+import os
+import re
+from typing import Any, AsyncGenerator, Dict, List, Optional, Tuple
 
-import requests
+import google.generativeai as genai
 from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
-import google.generativeai as genai
+from pydantic import BaseModel, Field
+import requests
 
-# ==========================================
-# CẤU HÌNH GEMINI AI CHATBOT
-# ==========================================
+# ==============================================================================
+# 1. CẤU HÌNH HỆ THỐNG & BIẾN MÔI TRƯỜNG
+# ==============================================================================
+
+# Cấu hình API Key Gemini AI
 GEMINI_API_KEY = "AQ.Ab8RN6LvtxKGdD9PFupkLna7SPswOMmO57buCcXUYiZ8Dl_geQ"
 if GEMINI_API_KEY:
     genai.configure(api_key=GEMINI_API_KEY)
 
-app = FastAPI(title="TCS AWB API Gateway", version="0.1.0")
+# Endpoint máy chủ TCS
+TCS_SHIPMENT_URL: str = "https://www.tcs.com.vn/api/GET_EXP_SHIPMENT_INF"
+TCS_ACCEPTANCE_URL: str = "https://www.tcs.com.vn/api/GET_EXP_ACCEPTANCE"
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+# Token và Cookie mặc định dự phòng
+DEFAULT_TCS_TOKEN: str = os.environ.get(
+    "TCS_TOKEN",
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJBV0JfTk8iOiIxMDIzMzU4MCIsIkFXQl_QRlgiOiI1NDIiLCJ1c2VyIjp7InVzZXJuYW1lIjoiNTQyMTAyMzM1ODAiLCJyb2xlcyI6WyJHdWVzdCJdfSwiaWF0IjoxNzg2MDgyODI5LCJleHAiOjE3ODYwODQ2Mjl9.I6QYwnQtdx1FuDe3Y-0_HXnN1amSMNG34Dqa-TSHCNo",
+)
+DEFAULT_TCS_COOKIE: str = os.environ.get(
+    "TCS_COOKIE",
+    "AAA7t3V1ajugYkMAAAAAADtWRqmNEbKyVJcVO0iBfVgOLc92qI6SNPaojgfCOGLTOw==kXl1ag==bNHzSwoSG5Zsaqfuvhj6dDVRt84=",
 )
 
-# ==========================================
-# PHẦN 0: CHATBOT AI ASSISTANT
-# ==========================================
-class FileData(BaseModel):
-    name: str
-    mime_type: str
-    data: str  # Base64 string
-
-class ChatRequest(BaseModel):
-    message: str
-    file: Optional[FileData] = None
-
-@app.post("/api/chat", tags=["Chatbot"])
-async def chat_endpoint(req: ChatRequest):
-    try:
-        model = genai.GenerativeModel("gemini-1.5-flash-latest")
-        contents = []
-
-        if req.file:
-            contents.append({
-                "mime_type": req.file.mime_type,
-                "data": req.file.data
-            })
-
-        prompt = req.message.strip() if req.message else "Hãy phân tích nội dung file đính kèm này."
-        contents.append(prompt)
-
-        response = model.generate_content(contents)
-        return {"reply": response.text}
-    except Exception as e:
-        return {"reply": f"Lỗi AI: {str(e)}"}
-
-# ==========================================
-# PHẦN 1: TÀI KHOẢN & XÁC THỰC ĐĂNG NHẬP
-# ==========================================
-USERS_CREDENTIALS = {
+# Danh sách tài khoản người dùng nội bộ
+INTERNAL_ACCOUNTS: Dict[str, str] = {
     "admin": "123",
     "ops_lead": "tcs@2026_lead",
     "guest": "demologistics",
-    "ops_mem": "tcs@2026_mem"
+    "ops_mem": "tcs@2026_mem",
 }
 
-class LoginPayload(BaseModel):
-    username: str
-    password: str
-
-@app.post("/api/login")
-def login_api(payload: LoginPayload):
-    user = payload.username.strip().lower()
-    pwd = str(payload.password).strip()
-
-    if user in USERS_CREDENTIALS and str(USERS_CREDENTIALS[user]) == pwd:
-        return {"success": True, "username": user, "message": "Đăng nhập thành công"}
-
-    raise HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Tài khoản hoặc mật khẩu không chính xác."
-    )
-
-# ==========================================
-# PHẦN 2: CHUYỂN ĐỔI TOÀN BỘ LOGIC TỪ TCS_CORE.PY
-# ==========================================
-SHIPMENT_INF_URL = "https://www.tcs.com.vn/api/GET_EXP_SHIPMENT_INF"
-ACCEPTANCE_URL = "https://www.tcs.com.vn/api/GET_EXP_ACCEPTANCE"
-
-COLUMN_ORDER = [
+# Thứ tự chuẩn hóa các cột dữ liệu đầu ra
+STANDARDIZED_COLUMNS: List[str] = [
     "AWB Gốc",
     "AWB",
     "Trạng Thái Tra Cứu",
@@ -112,93 +72,163 @@ COLUMN_ORDER = [
     "Trạng Thái Bay",
 ]
 
-def reorder_row(row: dict) -> dict:
-    ordered = {k: row[k] for k in COLUMN_ORDER if k in row}
-    leftover = {k: v for k, v in row.items() if k not in COLUMN_ORDER}
-    ordered.update(leftover)
-    return ordered
+# ==============================================================================
+# 2. KHỞI TẠO ỨNG DỤNG FASTAPI & MIDDLEWARE
+# ==============================================================================
 
-def clean_split_awb(raw_awb: str):
-    digits = re.sub(r"\D", "", str(raw_awb))
-    if len(digits) < 11:
+app = FastAPI(
+    title="TCS Logistics API Gateway",
+    description="Nền tảng tích hợp dịch vụ tra cứu vận đơn AWB và Trợ lý AI điều hành.",
+    version="2.0.0",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# ==============================================================================
+# 3. ĐỊNH NGHĨA SCHEMAS (PYDANTIC MODELS)
+# ==============================================================================
+
+class AttachedFileData(BaseModel):
+    """Schema dữ liệu tệp tin đính kèm mã hóa dạng Base64."""
+    name: str
+    mime_type: str
+    data: str
+
+
+class ChatRequestPayload(BaseModel):
+    """Payload gửi yêu cầu tới Trợ lý AI."""
+    message: str = Field(default="", description="Tin nhắn văn bản của người dùng")
+    file: Optional[AttachedFileData] = Field(default=None, description="Tệp đính kèm nếu có")
+
+
+class AuthenticationPayload(BaseModel):
+    """Payload đăng nhập tài khoản hệ thống."""
+    username: str
+    password: str
+
+
+class AwbTraceRequest(BaseModel):
+    """Payload yêu cầu tra cứu danh sách vận đơn TCS."""
+    awb_list: List[str]
+    jwt_token: Optional[str] = ""
+    citrix_cookie: Optional[str] = ""
+
+
+# ==============================================================================
+# 4. CÁC HÀM XỬ LÝ & BÓC TÁCH DỮ LIỆU (TCS CORE LOGIC)
+# ==============================================================================
+
+def extract_awb_prefix_and_number(raw_awb_input: str) -> Optional[Tuple[str, str]]:
+    """Làm sạch ký tự và tách mã AWB thành tiền tố (3 số) và số vận đơn (8 số)."""
+    digits_only = re.sub(r"\D", "", str(raw_awb_input))
+    if len(digits_only) < 11:
         return None
-    return digits[:3], digits[3:11]
+    return digits_only[:3], digits_only[3:11]
 
-def format_customs_status(val):
-    v = str(val).strip().upper()
-    if v == "Y":
+
+def format_customs_clearance_status(raw_flag: Any) -> str:
+    """Chuẩn hóa trạng thái thông quan hải quan."""
+    flag_str = str(raw_flag).strip().upper()
+    if flag_str == "Y":
         return "Đã thanh lý Hải quan"
-    if v == "N":
+    if flag_str == "N":
         return "Hàng chưa được thanh lý"
-    return str(val) if val else "Không xác định"
+    return str(raw_flag) if raw_flag else "Không xác định"
 
-def format_xray_status(val):
-    v = str(val).strip().upper()
-    if v == "Y":
+
+def format_security_screening_status(raw_flag: Any) -> str:
+    """Chuẩn hóa trạng thái kiểm tra an ninh soi chiếu."""
+    flag_str = str(raw_flag).strip().upper()
+    if flag_str == "Y":
         return "Hàng đã soi chiếu"
-    if v == "N":
+    if flag_str == "N":
         return "Hàng chưa soi chiếu"
-    return str(val) if val else "Không xác định"
+    return str(raw_flag) if raw_flag else "Không xác định"
 
-def format_total_vol(raw):
-    if raw is None or str(raw).strip() == "":
+
+def calculate_chargeable_volume(raw_volume: Any) -> str:
+    """Tính toán thể tích quy đổi (hệ số chia 166.67)."""
+    if raw_volume is None or str(raw_volume).strip() == "":
         return ""
     try:
-        return round(float(raw) / 166.67, 2)
+        return str(round(float(raw_volume) / 166.67, 2))
     except (TypeError, ValueError):
-        return raw
+        return str(raw_volume)
 
-def _deep_find(obj, key):
-    if isinstance(obj, dict):
-        if key in obj:
-            return obj[key]
-        for v in obj.values():
-            found = _deep_find(v, key)
-            if found is not None:
-                return found
-    elif isinstance(obj, list):
-        for item in obj:
-            found = _deep_find(item, key)
-            if found is not None:
-                return found
+
+def deep_search_json_key(target_data: Any, key_name: str) -> Optional[Any]:
+    """Tìm kiếm đệ quy giá trị của một khóa bất kỳ bên trong cấu trúc JSON lồng nhau."""
+    if isinstance(target_data, dict):
+        if key_name in target_data:
+            return target_data[key_name]
+        for nested_value in target_data.values():
+            result = deep_search_json_key(nested_value, key_name)
+            if result is not None:
+                return result
+    elif isinstance(target_data, list):
+        for list_item in target_data:
+            result = deep_search_json_key(list_item, key_name)
+            if result is not None:
+                return result
     return None
 
-def format_flight_datetime(raw):
-    if not raw:
+
+def parse_flight_timestamp(raw_timestamp: Any) -> str:
+    """Chuẩn hóa đa dạng định dạng ngày giờ chuyến bay về dạng chuẩn dd/mm/yyyy HH:MM."""
+    if not raw_timestamp:
         return ""
-    s = str(raw).strip()
-    if s.isdigit():
+
+    time_str = str(raw_timestamp).strip()
+
+    # Xử lý định dạng Epoch Timestamp (giây hoặc mili-giây)
+    if time_str.isdigit():
         try:
-            ts = int(s)
-            if len(s) >= 13:
-                ts = ts / 1000
-            dt = datetime.datetime.fromtimestamp(ts)
-            return dt.strftime("%d/%m/%Y %H:%M")
+            timestamp_val = int(time_str)
+            if len(time_str) >= 13:
+                timestamp_val = timestamp_val / 1000
+            parsed_dt = datetime.datetime.fromtimestamp(timestamp_val)
+            return parsed_dt.strftime("%d/%m/%Y %H:%M")
         except (ValueError, OSError):
             pass
 
-    candidate_formats = [
+    supported_formats = [
         "%Y%m%d%H%M%S", "%Y%m%d%H%M", "%Y%m%d",
         "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d",
         "%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M", "%d/%m/%Y",
         "%m/%d/%Y %H:%M:%S", "%m/%d/%Y",
     ]
-    for fmt in candidate_formats:
+
+    for date_format in supported_formats:
         try:
-            dt = datetime.datetime.strptime(s, fmt)
-            return dt.strftime("%d/%m/%Y %H:%M")
+            parsed_dt = datetime.datetime.strptime(time_str, date_format)
+            return parsed_dt.strftime("%d/%m/%Y %H:%M")
         except ValueError:
             continue
-    return s
 
-def _call_tcs_api(url: str, prefix: str, number: str, jwt_token: str, citrix_cookie: str):
-    token = jwt_token.strip() if jwt_token else ""
-    cookie = citrix_cookie.strip() if citrix_cookie else ""
-    
-    headers = {
+    return time_str
+
+
+def execute_tcs_gateway_request(
+    target_url: str,
+    prefix: str,
+    number: str,
+    jwt_token: str,
+    citrix_cookie: str,
+) -> Dict[str, Any]:
+    """Gửi yêu cầu POST trực tiếp đến hệ thống cổng thông tin TCS."""
+    clean_token = jwt_token.strip() if jwt_token else ""
+    clean_cookie = citrix_cookie.strip() if citrix_cookie else ""
+
+    request_headers = {
         "Accept": "*/*",
         "Accept-Language": "vi-VN,vi;q=0.9,en-US;q=0.6,en;q=0.5",
-        "Authorization": token if token.startswith("eyJ") else f"Bearer {token}",
+        "Authorization": clean_token if clean_token.startswith("eyJ") else f"Bearer {clean_token}",
         "Connection": "keep-alive",
         "Content-Type": "application/json",
         "Origin": "https://www.tcs.com.vn",
@@ -208,50 +238,68 @@ def _call_tcs_api(url: str, prefix: str, number: str, jwt_token: str, citrix_coo
             "(KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36"
         ),
     }
-    cookies = {"citrix_ns_id": cookie}
-    payload = {"awbFirst": str(prefix), "awbLast": str(number)}
+    request_cookies = {"citrix_ns_id": clean_cookie}
+    request_payload = {"awbFirst": str(prefix), "awbLast": str(number)}
 
     try:
-        resp = requests.post(url, headers=headers, cookies=cookies, json=payload, timeout=10)
-    except requests.RequestException as e:
-        return {"ok": False, "error": f"Lỗi kết nối: {e}", "status_code": None}
+        response = requests.post(
+            target_url,
+            headers=request_headers,
+            cookies=request_cookies,
+            json=request_payload,
+            timeout=10,
+        )
+    except requests.RequestException as connection_err:
+        return {"ok": False, "error": f"Lỗi kết nối: {connection_err}", "status_code": None}
 
-    if resp.status_code in (401, 403):
+    if response.status_code in (401, 403):
         return {
             "ok": False,
             "error": "Token/Cookie đã hết hạn hoặc không hợp lệ.",
-            "status_code": resp.status_code,
+            "status_code": response.status_code,
         }
-    if resp.status_code != 200:
-        return {"ok": False, "error": f"Lỗi máy chủ (HTTP {resp.status_code})", "status_code": resp.status_code}
+
+    if response.status_code != 200:
+        return {
+            "ok": False,
+            "error": f"Lỗi máy chủ TCS (HTTP {response.status_code})",
+            "status_code": response.status_code,
+        }
 
     try:
-        return {"ok": True, "data": resp.json()}
+        return {"ok": True, "data": response.json()}
     except ValueError:
-        return {"ok": False, "error": "Phản hồi không phải JSON hợp lệ.", "status_code": resp.status_code}
+        return {
+            "ok": False,
+            "error": "Phản hồi không phải định dạng JSON hợp lệ.",
+            "status_code": response.status_code,
+        }
 
-def track_tcs_awb(prefix: str, number: str, jwt_token: str, citrix_cookie: str):
-    return _call_tcs_api(SHIPMENT_INF_URL, prefix, number, jwt_token, citrix_cookie)
 
-def track_tcs_acceptance(prefix: str, number: str, jwt_token: str, citrix_cookie: str):
-    return _call_tcs_api(ACCEPTANCE_URL, prefix, number, jwt_token, citrix_cookie)
-
-def parse_acceptance_info(data: dict):
+def parse_acceptance_dataset(raw_acceptance_data: Dict[str, Any]) -> Dict[str, Any]:
+    """Bóc tách thông tin tổng quan lô hàng từ API Acceptance."""
     return {
-        "ORG": _deep_find(data, "ECA06_ORG") or "",
-        "DES": _deep_find(data, "ECA07_DES") or "",
-        "Total PCS": _deep_find(data, "ECA08_QTY_PCS") or "",
-        "Total Gross W.": _deep_find(data, "ECA09_WGT_GRS") or "",
-        "Total Chargeable W.": _deep_find(data, "ECA10_WGT_CHG") or "",
-        "Total Vol": format_total_vol(_deep_find(data, "ECA11_WGT_VOL")),
-        "Soi chiếu": format_xray_status(_deep_find(data, "ECA13_FLG_XRAY")),
+        "ORG": deep_search_json_key(raw_acceptance_data, "ECA06_ORG") or "",
+        "DES": deep_search_json_key(raw_acceptance_data, "ECA07_DES") or "",
+        "Total PCS": deep_search_json_key(raw_acceptance_data, "ECA08_QTY_PCS") or "",
+        "Total Gross W.": deep_search_json_key(raw_acceptance_data, "ECA09_WGT_GRS") or "",
+        "Total Chargeable W.": deep_search_json_key(raw_acceptance_data, "ECA10_WGT_CHG") or "",
+        "Total Vol": calculate_chargeable_volume(deep_search_json_key(raw_acceptance_data, "ECA11_WGT_VOL")),
+        "Soi chiếu": format_security_screening_status(deep_search_json_key(raw_acceptance_data, "ECA13_FLG_XRAY")),
     }
 
-def parse_shipment_items(data: dict, raw_awb: str, prefix: str, number: str):
-    m_col = data.get("mCol", [])
-    if not isinstance(m_col, list) or len(m_col) == 0:
+
+def parse_shipment_details(
+    raw_shipment_data: Dict[str, Any],
+    original_awb: str,
+    prefix: str,
+    number: str,
+) -> List[Dict[str, Any]]:
+    """Phân tích các kiện hàng (parts) và xác định trạng thái chuyến bay chi tiết."""
+    shipment_items = raw_shipment_data.get("mCol", [])
+    if not isinstance(shipment_items, list) or len(shipment_items) == 0:
         return [{
-            "AWB Gốc": raw_awb,
+            "AWB Gốc": original_awb,
             "AWB": f"{prefix}-{number}",
             "Trạng Thái Tra Cứu": "Chưa ra hàng",
             "Số Kiện": "",
@@ -261,143 +309,214 @@ def parse_shipment_items(data: dict, raw_awb: str, prefix: str, number: str):
             "Trạng Thái Bay": "Chưa có dữ liệu chuyến bay",
         }]
 
-    rows = []
-    for part_index, item in enumerate(m_col, start=1):
-        es20_val = ""
-        for k, v in item.items():
-            if "ES20" in k and v:
-                es20_val = str(v).strip().upper()
+    extracted_rows: List[Dict[str, Any]] = []
+
+    for index, item in enumerate(shipment_items, start=1):
+        # Lấy trạng thái ES20
+        status_code = ""
+        for key, val in item.items():
+            if "ES20" in key and val:
+                status_code = str(val).strip().upper()
                 break
 
-        flight_no, flight_key = "", ""
-        for k, v in item.items():
-            if v and "FLT" in k.upper():
-                flight_no, flight_key = str(v).strip(), k
+        # Trích xuất số hiệu chuyến bay
+        flight_code, flight_key_name = "", ""
+        for key, val in item.items():
+            if val and "FLT" in key.upper():
+                flight_code, flight_key_name = str(val).strip(), key
                 break
 
-        flight_date_raw = ""
-        for k, v in item.items():
-            ku = k.upper()
-            if v and k != flight_key and "FLT" in ku and ("DAT" in ku or "TIME" in ku):
-                flight_date_raw = str(v).strip()
+        # Trích xuất thời gian chuyến bay
+        raw_flight_date = ""
+        for key, val in item.items():
+            upper_key = key.upper()
+            if val and key != flight_key_name and "FLT" in upper_key and ("DAT" in upper_key or "TIME" in upper_key):
+                raw_flight_date = str(val).strip()
                 break
-        flight_date_fmt = format_flight_datetime(flight_date_raw)
+        formatted_flight_date = parse_flight_timestamp(raw_flight_date)
 
-        if "DEP" in es20_val and flight_no:
-            trang_thai = f"Đã bay (Departed) - chuyến {flight_no}"
-            if flight_date_fmt:
-                trang_thai += f" lúc {flight_date_fmt}"
-        elif "DEP" in es20_val and not flight_no:
-            trang_thai = "Hàng chưa được vận chuyển"
-        elif "MAN" in es20_val:
-            trang_thai = "Hàng sẽ được chuyển đi"
-        elif "OFLD" in es20_val:
-            trang_thai = "Hàng đang OFLD"
+        # Xác định câu thông báo trạng thái bay
+        if "DEP" in status_code and flight_code:
+            flight_status_label = f"Đã bay (Departed) - chuyến {flight_code}"
+            if formatted_flight_date:
+                flight_status_label += f" lúc {formatted_flight_date}"
+        elif "DEP" in status_code and not flight_code:
+            flight_status_label = "Hàng chưa được vận chuyển"
+        elif "MAN" in status_code:
+            flight_status_label = "Hàng sẽ được chuyển đi"
+        elif "OFLD" in status_code:
+            flight_status_label = "Hàng đang OFLD"
         else:
-            trang_thai = es20_val if es20_val else "Chưa có kế hoạch bay"
+            flight_status_label = status_code if status_code else "Chưa có kế hoạch bay"
 
-        awb_display = f"{item.get('ES01_COD_AWB_PFX', prefix)}-{item.get('ES02_COD_AWB_NUM', number)}"
-        if len(m_col) > 1:
-            awb_display += f" (Part {part_index})"
+        awb_label = f"{item.get('ES01_COD_AWB_PFX', prefix)}-{item.get('ES02_COD_AWB_NUM', number)}"
+        if len(shipment_items) > 1:
+            awb_label += f" (Part {index})"
 
-        rows.append({
-            "AWB Gốc": raw_awb,
-            "AWB": awb_display,
+        weight_unit = item.get("ES07_COD_WGT_UNT", "")
+        gross_wgt = item.get("ES06_QTY_SHP_WGT", "")
+        formatted_weight = f"{gross_wgt} {weight_unit}".strip() if gross_wgt else ""
+
+        extracted_rows.append({
+            "AWB Gốc": original_awb,
+            "AWB": awb_label,
             "Trạng Thái Tra Cứu": "Thành công",
             "Số Kiện": item.get("ES05_QTY_SHP_PCS", ""),
-            "Gross Weight": f"{item.get('ES06_QTY_SHP_WGT', '')} {item.get('ES07_COD_WGT_UNT', '')}".strip(),
+            "Gross Weight": formatted_weight,
             "Tên Hàng": item.get("ES08_DES_NOG", ""),
-            "Thanh lý HQ": format_customs_status(item.get("ES04_FLG_SHP_RDY", "")),
-            "Trạng Thái Bay": trang_thai,
+            "Thanh lý HQ": format_customs_clearance_status(item.get("ES04_FLG_SHP_RDY", "")),
+            "Trạng Thái Bay": flight_status_label,
         })
-    return rows
 
-# ==========================================
-# PHẦN 3: CẤU HÌNH & TRA CỨU AWB TCS (SSE STREAM)
-# ==========================================
-DEFAULT_TOKEN = os.environ.get(
-    "TCS_TOKEN",
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJBV0JfTk8iOiIxMDIzMzU4MCIsIkFXQl_QRlgiOiI1NDIiLCJ1c2VyIjp7InVzZXJuYW1lIjoiNTQyMTAyMzM1ODAiLCJyb2xlcyI6WyJHdWVzdCJdfSwiaWF0IjoxNzg2MDgyODI5LCJleHAiOjE3ODYwODQ2Mjl9.I6QYwnQtdx1FuDe3Y-0_HXnN1amSMNG34Dqa-TSHCNo",
-)
-DEFAULT_COOKIE = os.environ.get(
-    "TCS_COOKIE",
-    "AAA7t3V1ajugYkMAAAAAADtWRqmNEbKyVJcVO0iBfVgOLc92qI6SNPaojgfCOGLTOw==kXl1ag==bNHzSwoSG5Zsaqfuvhj6dDVRt84=",
-)
+    return extracted_rows
 
-class TraceRequest(BaseModel):
-    awb_list: List[str]
-    jwt_token: Optional[str] = ""
-    citrix_cookie: Optional[str] = ""
 
-@app.get("/api/defaults")
-def get_defaults():
-    return {"default_token": DEFAULT_TOKEN, "default_cookie": DEFAULT_COOKIE}
+def format_row_by_standard_columns(row_dict: Dict[str, Any]) -> Dict[str, Any]:
+    """Sắp xếp lại thứ tự trường theo chuẩn STANDARDIZED_COLUMNS."""
+    ordered_row = {col: row_dict[col] for col in STANDARDIZED_COLUMNS if col in row_dict}
+    remaining_keys = {k: v for k, v in row_dict.items() if k not in STANDARDIZED_COLUMNS}
+    ordered_row.update(remaining_keys)
+    return ordered_row
 
-@app.post("/api/trace/stream")
-async def trace_stream_endpoint(req: TraceRequest):
-    token = (req.jwt_token or "").strip() or DEFAULT_TOKEN
-    cookie = (req.citrix_cookie or "").strip() or DEFAULT_COOKIE
-    awb_list = req.awb_list
 
-    async def event_generator():
-        total = len(awb_list)
-        all_results = []
-        consecutive_auth_fail = 0
+# ==============================================================================
+# 5. CÁC API ENDPOINTS
+# ==============================================================================
 
-        for i, raw_awb in enumerate(awb_list):
-            split = clean_split_awb(raw_awb)
-            if split is None:
-                row = {
+@app.post("/api/chat", tags=["AI Assistant"])
+async def handle_ai_chat_assistant(request: ChatRequestPayload) -> Dict[str, str]:
+    """Endpoint xử lý phân tích dữ liệu và tư vấn từ Trợ lý Gemini AI."""
+    try:
+        model = genai.GenerativeModel("gemini-1.5-flash-latest")
+        content_payload: List[Any] = []
+
+        if request.file:
+            content_payload.append({
+                "mime_type": request.file.mime_type,
+                "data": request.file.data,
+            })
+
+        user_prompt = request.message.strip() if request.message else "Phân tích nội dung tài liệu đính kèm."
+        content_payload.append(user_prompt)
+
+        ai_response = model.generate_content(content_payload)
+        return {"reply": ai_response.text}
+    except Exception as err:
+        return {"reply": f"Lỗi AI Assistant: {str(err)}"}
+
+
+@app.post("/api/login", tags=["Authentication"])
+def handle_user_login(payload: AuthenticationPayload) -> Dict[str, Any]:
+    """Endpoint xác thực tài khoản nội bộ."""
+    clean_username = payload.username.strip().lower()
+    clean_password = str(payload.password).strip()
+
+    if clean_username in INTERNAL_ACCOUNTS and INTERNAL_ACCOUNTS[clean_username] == clean_password:
+        return {
+            "success": True,
+            "username": clean_username,
+            "message": "Xác thực tài khoản thành công.",
+        }
+
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Tài khoản hoặc mật khẩu không chính xác.",
+    )
+
+
+@app.get("/api/defaults", tags=["TCS Gateway"])
+def get_default_tcs_credentials() -> Dict[str, str]:
+    """Cung cấp Token và Cookie mặc định của hệ thống."""
+    return {
+        "default_token": DEFAULT_TCS_TOKEN,
+        "default_cookie": DEFAULT_TCS_COOKIE,
+    }
+
+
+@app.post("/api/trace/stream", tags=["TCS Gateway"])
+async def stream_awb_tracking_progress(request: AwbTraceRequest) -> StreamingResponse:
+    """Truy vấn hàng loạt mã AWB và trả kết quả về giao diện dạng Server-Sent Events (SSE)."""
+    active_token = (request.jwt_token or "").strip() or DEFAULT_TCS_TOKEN
+    active_cookie = (request.citrix_cookie or "").strip() or DEFAULT_TCS_COOKIE
+    awb_queue = request.awb_list
+
+    async def sse_event_stream() -> AsyncGenerator[str, None]:
+        total_items = len(awb_queue)
+        consolidated_results: List[Dict[str, Any]] = []
+        consecutive_auth_errors = 0
+
+        for current_index, raw_awb in enumerate(awb_queue, start=1):
+            awb_parts = extract_awb_prefix_and_number(raw_awb)
+
+            # Trường hợp AWB không đủ 11 chữ số
+            if awb_parts is None:
+                invalid_row = {
                     "AWB Gốc": raw_awb,
                     "AWB": "-",
-                    "Trạng Thái Tra Cứu": "Lỗi (AWB không đủ 11 chữ số)",
+                    "Trạng Thái Tra Cứu": "Lỗi (Mã AWB không đủ 11 chữ số)",
                 }
-                all_results.append(row)
-                yield f"data: {json.dumps({'type': 'progress', 'current': i+1, 'total': total, 'log': f'Bỏ qua {raw_awb}: Thiếu số'}, ensure_ascii=False)}\n\n"
-                yield f"data: {json.dumps({'type': 'row', 'row': row}, ensure_ascii=False)}\n\n"
+                consolidated_results.append(invalid_row)
+                yield f"data: {json.dumps({'type': 'progress', 'current': current_index, 'total': total_items, 'log': f'Bỏ qua {raw_awb}: Sai định dạng'}, ensure_ascii=False)}\n\n"
+                yield f"data: {json.dumps({'type': 'row', 'row': invalid_row}, ensure_ascii=False)}\n\n"
                 continue
 
-            prefix, number = split
-            yield f"data: {json.dumps({'type': 'progress', 'current': i+1, 'total': total, 'log': f'Đang tra cứu: {raw_awb}'}, ensure_ascii=False)}\n\n"
-            
-            res = track_tcs_awb(prefix, number, token, cookie)
-            if res["ok"]:
-                consecutive_auth_fail = 0
-                rows = parse_shipment_items(res["data"], raw_awb, prefix, number)
-                
-                acc_res = track_tcs_acceptance(prefix, number, token, cookie)
-                if acc_res["ok"]:
-                    acc_fields = parse_acceptance_info(acc_res["data"])
-                    for r in rows:
-                        r.update(acc_fields)
-                
-                rows = [reorder_row(r) for r in rows]
-                all_results.extend(rows)
+            prefix, number = awb_parts
+            yield f"data: {json.dumps({'type': 'progress', 'current': current_index, 'total': total_items, 'log': f'Đang tra cứu: {raw_awb}'}, ensure_ascii=False)}\n\n"
 
-                for r in rows:
-                    yield f"data: {json.dumps({'type': 'row', 'row': r}, ensure_ascii=False)}\n\n"
+            # 1. Truy vấn thông tin kiện hàng và chuyến bay
+            shipment_response = execute_tcs_gateway_request(
+                TCS_SHIPMENT_URL, prefix, number, active_token, active_cookie
+            )
+
+            if shipment_response["ok"]:
+                consecutive_auth_errors = 0
+                parsed_rows = parse_shipment_details(shipment_response["data"], raw_awb, prefix, number)
+
+                # 2. Truy vấn bổ sung thông tin Acceptance (Tổng kiện, khối lượng, soi chiếu)
+                acceptance_response = execute_tcs_gateway_request(
+                    TCS_ACCEPTANCE_URL, prefix, number, active_token, active_cookie
+                )
+                if acceptance_response["ok"]:
+                    acceptance_data = parse_acceptance_dataset(acceptance_response["data"])
+                    for row in parsed_rows:
+                        row.update(acceptance_data)
+
+                # Chuẩn hóa thứ tự cột
+                standardized_rows = [format_row_by_standard_columns(row) for row in parsed_rows]
+                consolidated_results.extend(standardized_rows)
+
+                for row in standardized_rows:
+                    yield f"data: {json.dumps({'type': 'row', 'row': row}, ensure_ascii=False)}\n\n"
             else:
-                err_row = {
+                error_description = shipment_response.get("error", "Lỗi không xác định")
+                error_row = {
                     "AWB Gốc": raw_awb,
                     "AWB": f"{prefix}-{number}",
-                    "Trạng Thái Tra Cứu": f"Lỗi ({res['error']})",
+                    "Trạng Thái Tra Cứu": f"Lỗi ({error_description})",
                 }
-                all_results.append(err_row)
-                yield f"data: {json.dumps({'type': 'row', 'row': err_row}, ensure_ascii=False)}\n\n"
+                consolidated_results.append(error_row)
+                yield f"data: {json.dumps({'type': 'row', 'row': error_row}, ensure_ascii=False)}\n\n"
 
-                if res.get("status_code") in (401, 403):
-                    consecutive_auth_fail += 1
-                    if consecutive_auth_fail >= 3:
-                        yield f"data: {json.dumps({'type': 'progress', 'current': i+1, 'total': total, 'log': '⛔ Dừng sớm: 3 AWB liên tiếp lỗi Token/Cookie!'}, ensure_ascii=False)}\n\n"
+                # Tự động dừng sớm nếu xác thực thất bại liên tiếp 3 lần
+                if shipment_response.get("status_code") in (401, 403):
+                    consecutive_auth_errors += 1
+                    if consecutive_auth_errors >= 3:
+                        yield f"data: {json.dumps({'type': 'progress', 'current': current_index, 'total': total_items, 'log': '⛔ Dừng sớm: Token hoặc Cookie đã hết hạn!'}, ensure_ascii=False)}\n\n"
                         break
 
             await asyncio.sleep(0.3)
 
-        yield f"data: {json.dumps({'type': 'complete', 'results': all_results}, ensure_ascii=False)}\n\n"
+        # Hoàn tất tiến trình và truyền dữ liệu bảng tổng kết
+        yield f"data: {json.dumps({'type': 'complete', 'results': consolidated_results}, ensure_ascii=False)}\n\n"
         yield "data: [DONE]\n\n"
 
-    return StreamingResponse(event_generator(), media_type="text/event-stream")
+    return StreamingResponse(sse_event_stream(), media_type="text/event-stream")
+
+
+# ==============================================================================
+# 6. ĐIỂM CHẠY TRỰC TIẾP
+# ==============================================================================
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
