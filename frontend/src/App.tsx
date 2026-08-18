@@ -1,5 +1,7 @@
+import React from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import LandingPage from "./pages/LandingPage";
+import SelectCompany from "./pages/SelectCompany"; // Nếu bạn đặt tên file là SelectCom thì đổi thành "./pages/SelectCom"
 import LoginPage from "./pages/LoginPage";
 import DashboardPage from "./pages/DashboardPage";
 import TracerPage from "./pages/TracerPage";
@@ -17,10 +19,10 @@ export default function App() {
       {/* Routes chuyển đổi giữa các trang */}
       <Routes>
         <Route path="/" element={<LandingPage />} />
+        <Route path="/select-company" element={<SelectCompany />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/demo" element={<DemoPage />} />
-        <Route element="{<SelectCompany" path="/select-company"/> 
-        
+
         <Route
           path="/dashboard"
           element={
@@ -29,7 +31,7 @@ export default function App() {
             </ProtectedRoute>
           }
         />
-        
+
         <Route
           path="/tracer"
           element={
@@ -38,7 +40,7 @@ export default function App() {
             </ProtectedRoute>
           }
         />
-        
+
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
 
