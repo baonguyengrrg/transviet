@@ -19,6 +19,7 @@ export default function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/demo" element={<DemoPage />} />
+        <Route element="{<SelectCompany" path="/select-company"/> 
         
         <Route
           path="/dashboard"

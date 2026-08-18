@@ -29,7 +29,7 @@ export default function LandingPage() {
           từ và kiểm soát hàng hóa hàng không.
         </p>
 
-        <button onClick={() => navigate("/login")} className="mono-btn-cta">
+        <button onClick={() => navigate("/select-company")} className="mono-btn-cta">
           Truy cập hệ thống <ArrowRight size={16} />
         </button>
 
