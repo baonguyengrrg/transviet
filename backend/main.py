@@ -1,8 +1,10 @@
 import os
+import re
 import json
 import asyncio
-from typing import Optional, List
+from typing import Optional, List, Dict, Any, Tuple
 
+import requests
 from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
@@ -12,8 +14,9 @@ import google.generativeai as genai
 # ==========================================
 # CẤU HÌNH GEMINI AI
 # ==========================================
-GEMINI_API_KEY = "AQ.Ab8RN6LvtxKGdD9PFupkLna7SPswOMmO57buCcXUYiZ8Dl_geQ"
-genai.configure(api_key=GEMINI_API_KEY)
+GEMINI_API_KEY ="AQ.Ab8RN6LvtxKGdD9PFupkLna7SPswOMmO57buCcXUYiZ8Dl_geQ"
+if GEMINI_API_KEY:
+    genai.configure(api_key=GEMINI_API_KEY)
 
 app = FastAPI(title="TCS AWB API Gateway", version="0.1.0")
 
@@ -40,7 +43,7 @@ class ChatRequest(BaseModel):
 @app.post("/api/chat", tags=["Chatbot"])
 async def chat_endpoint(req: ChatRequest):
     try:
-        model = genai.GenerativeModel("gemini-3.1-flash-lite")
+        model = genai.GenerativeModel("gemini-1.5-flash-latest")
         contents = []
 
         if req.file:
@@ -55,7 +58,7 @@ async def chat_endpoint(req: ChatRequest):
         response = model.generate_content(contents)
         return {"reply": response.text}
     except Exception as e:
-        return {"reply": f"Lỗi xử lý file/AI: {str(e)}"}
+        return {"reply": f"Lỗi AI: {str(e)}"}
 
 # ==========================================
 # PHẦN 1: TÀI KHOẢN & XÁC THỰC ĐĂNG NHẬP
@@ -85,7 +88,109 @@ def login_api(payload: LoginPayload):
     )
 
 # ==========================================
-# PHẦN 2: CẤU HÌNH & TRA CỨU AWB TCS (SSE STREAM)
+# PHẦN 2: HELPER FUNCTIONS CHO TCS GATEWAY
+# ==========================================
+TCS_BASE_URL = "https://apigateway.tcs.com.vn"
+
+def clean_split_awb(raw_awb: str) -> Optional[Tuple[str, str]]:
+    cleaned = re.sub(r"[^0-9]", "", str(raw_awb).strip())
+    if len(cleaned) == 11:
+        return cleaned[:3], cleaned[3:]
+    return None
+
+def build_headers(token: str, cookie: str) -> Dict[str, str]:
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+        "Accept": "application/json, text/plain, */*",
+        "Origin": "https://www.tcs.com.vn",
+        "Referer": "https://www.tcs.com.vn/",
+    }
+    if token:
+        headers["Authorization"] = f"Bearer {token}" if not token.startswith("Bearer ") else token
+    if cookie:
+        headers["Cookie"] = cookie if "NSC_" in cookie else f"NSC_wt_ebubdfoufs={cookie}"
+    return headers
+
+def track_tcs_awb(prefix: str, number: str, token: str, cookie: str) -> Dict[str, Any]:
+    url = f"{TCS_BASE_URL}/api/awb/tracking?prefix={prefix}&awb_no={number}"
+    try:
+        res = requests.get(url, headers=build_headers(token, cookie), timeout=10)
+        if res.status_code == 200:
+            return {"ok": True, "data": res.json()}
+        return {"ok": False, "status_code": res.status_code, "error": f"HTTP {res.status_code}"}
+    except Exception as e:
+        return {"ok": False, "status_code": 500, "error": str(e)}
+
+def track_tcs_acceptance(prefix: str, number: str, token: str, cookie: str) -> Dict[str, Any]:
+    url = f"{TCS_BASE_URL}/api/awb/acceptance?prefix={prefix}&awb_no={number}"
+    try:
+        res = requests.get(url, headers=build_headers(token, cookie), timeout=10)
+        if res.status_code == 200:
+            return {"ok": True, "data": res.json()}
+        return {"ok": False, "status_code": res.status_code, "error": f"HTTP {res.status_code}"}
+    except Exception as e:
+        return {"ok": False, "status_code": 500, "error": str(e)}
+
+def parse_shipment_items(data: Any, raw_awb: str, prefix: str, number: str) -> List[Dict[str, Any]]:
+    rows = []
+    items = data if isinstance(data, list) else data.get("data", [data]) if isinstance(data, dict) else []
+    
+    if not items:
+        return [{
+            "AWB Gốc": raw_awb,
+            "AWB": f"{prefix}-{number}",
+            "Trạng Thái Tra Cứu": "Thành công (Không có kiện con)",
+            "Trạng Thái Bay": "-",
+            "Số Kiện": 0,
+            "Gross Weight": 0.0,
+            "Tên Hàng": "-",
+            "Thanh Lý HQ": "-",
+            "Soi Chiếu": "-"
+        }]
+
+    for it in items:
+        if isinstance(it, dict):
+            rows.append({
+                "AWB Gốc": raw_awb,
+                "AWB": f"{prefix}-{number}",
+                "Trạng Thái Tra Cứu": "Thành công",
+                "Trạng Thái Bay": it.get("flight_status") or it.get("status") or "Đã đến kho",
+                "Số Kiện": it.get("pieces") or it.get("pcs") or 0,
+                "Gross Weight": it.get("weight") or it.get("gw") or 0.0,
+                "Tên Hàng": it.get("commodity") or it.get("nature_of_goods") or "-",
+                "Thanh Lý HQ": it.get("customs_status") or it.get("custom_clearance") or "Chưa TLHQ",
+                "Soi Chiếu": it.get("security_status") or "-"
+            })
+    return rows if rows else [{
+        "AWB Gốc": raw_awb,
+        "AWB": f"{prefix}-{number}",
+        "Trạng Thái Tra Cứu": "Thành công",
+        "Trạng Thái Bay": "-",
+        "Số Kiện": 0,
+        "Gross Weight": 0.0,
+        "Tên Hàng": "-",
+        "Thanh Lý HQ": "-",
+        "Soi Chiếu": "-"
+    }]
+
+def parse_acceptance_info(data: Any) -> Dict[str, Any]:
+    if not isinstance(data, dict):
+        return {}
+    info = data.get("data", data)
+    return {
+        "Số Kiện": info.get("rcvd_pieces", info.get("pieces", 0)),
+        "Gross Weight": info.get("rcvd_weight", info.get("weight", 0.0)),
+    }
+
+def reorder_row(row: Dict[str, Any]) -> Dict[str, Any]:
+    standard_keys = [
+        "AWB Gốc", "AWB", "Trạng Thái Tra Cứu", "Trạng Thái Bay",
+        "Số Kiện", "Gross Weight", "Tên Hàng", "Thanh Lý HQ", "Soi Chiếu"
+    ]
+    return {k: row.get(k, "-") for k in standard_keys}
+
+# ==========================================
+# PHẦN 3: CẤU HÌNH & TRA CỨU AWB TCS (SSE STREAM)
 # ==========================================
 DEFAULT_TOKEN = os.environ.get(
     "TCS_TOKEN",
@@ -107,7 +212,6 @@ def get_defaults():
 
 @app.post("/api/trace/stream")
 async def trace_stream_endpoint(req: TraceRequest):
-    """Sử dụng SSE (Server-Sent Events) để stream tiến độ, logs & kết quả về giao diện"""
     token = (req.jwt_token or "").strip() or DEFAULT_TOKEN
     cookie = (req.citrix_cookie or "").strip() or DEFAULT_COOKIE
     awb_list = req.awb_list
@@ -120,9 +224,20 @@ async def trace_stream_endpoint(req: TraceRequest):
         for i, raw_awb in enumerate(awb_list):
             split = clean_split_awb(raw_awb)
             if split is None:
-                row = {"AWB Gốc": raw_awb, "Trạng Thái Tra Cứu": "Lỗi (AWB không đủ 11 chữ số)"}
+                row = {
+                    "AWB Gốc": raw_awb,
+                    "AWB": "-",
+                    "Trạng Thái Tra Cứu": "Lỗi (AWB không đủ 11 chữ số)",
+                    "Trạng Thái Bay": "-",
+                    "Số Kiện": 0,
+                    "Gross Weight": 0.0,
+                    "Tên Hàng": "-",
+                    "Thanh Lý HQ": "-",
+                    "Soi Chiếu": "-"
+                }
                 all_results.append(row)
-                yield f"data: {json.dumps({'type': 'progress', 'current': i+1, 'total': total, 'log': f'Bỏ qua {raw_awb}: Thiếu số', 'row': row}, ensure_ascii=False)}\n\n"
+                yield f"data: {json.dumps({'type': 'progress', 'current': i+1, 'total': total, 'log': f'Bỏ qua {raw_awb}: Thiếu số'}, ensure_ascii=False)}\n\n"
+                yield f"data: {json.dumps({'type': 'row', 'row': row}, ensure_ascii=False)}\n\n"
                 continue
 
             prefix, number = split
@@ -133,7 +248,6 @@ async def trace_stream_endpoint(req: TraceRequest):
                 consecutive_auth_fail = 0
                 rows = parse_shipment_items(res["data"], raw_awb, prefix, number)
                 
-                # Gọi thêm Acceptance để lấy thông tin kiện/cân nặng chi tiết
                 acc_res = track_tcs_acceptance(prefix, number, token, cookie)
                 if acc_res["ok"]:
                     acc_fields = parse_acceptance_info(acc_res["data"])
@@ -146,7 +260,17 @@ async def trace_stream_endpoint(req: TraceRequest):
                 for r in rows:
                     yield f"data: {json.dumps({'type': 'row', 'row': r}, ensure_ascii=False)}\n\n"
             else:
-                err_row = {"AWB Gốc": raw_awb, "Trạng Thái Tra Cứu": f"Lỗi ({res['error']})"}
+                err_row = {
+                    "AWB Gốc": raw_awb,
+                    "AWB": f"{prefix}-{number}",
+                    "Trạng Thái Tra Cứu": f"Lỗi ({res['error']})",
+                    "Trạng Thái Bay": "-",
+                    "Số Kiện": 0,
+                    "Gross Weight": 0.0,
+                    "Tên Hàng": "-",
+                    "Thanh Lý HQ": "-",
+                    "Soi Chiếu": "-"
+                }
                 all_results.append(err_row)
                 yield f"data: {json.dumps({'type': 'row', 'row': err_row}, ensure_ascii=False)}\n\n"
 
