@@ -54,14 +54,13 @@ return (
             }`}
           >
             <div className="select-company__card-top">
-              <img src={comp.img}></img>
+              <img src={comp.img} 
+                    alt={comp.name} 
+                    className="select-company__card-logo">
+                    </img>
               <span className="select-company__card-tag">
                 {comp.isavailable ? 'Khả dụng' : 'Sắp ra mắt'}
               </span>
-            </div>
-
-            <div className="select-company__card-body">
-              <h2 className="select-company__card-name">{comp.name}</h2>
             </div>
             <div className="select-company__card-footer">
               <span className="select-company__card-action">

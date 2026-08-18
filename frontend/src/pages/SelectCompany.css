@@ -27,11 +27,18 @@
 }
 .select-company__card-logo {
   align-items: center;
-  height: 25px;
+  height: 40px;
   width: auto;
-  max-width: 40px;
+  max-width: 140px;
   object-fit: contain;
   border-radius: 6px;
+}
+
+.select-company__card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
 }
 
 /* 3. Header & Typography */
