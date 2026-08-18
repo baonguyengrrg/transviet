@@ -2,6 +2,7 @@ import os
 import re
 import json
 import asyncio
+import datetime
 from typing import Optional, List, Dict, Any, Tuple
 
 import requests
@@ -12,9 +13,9 @@ from pydantic import BaseModel
 import google.generativeai as genai
 
 # ==========================================
-# CẤU HÌNH GEMINI AI
+# CẤU HÌNH GEMINI AI CHATBOT
 # ==========================================
-GEMINI_API_KEY ="AQ.Ab8RN6LvtxKGdD9PFupkLna7SPswOMmO57buCcXUYiZ8Dl_geQ"
+GEMINI_API_KEY = "AQ.Ab8RN6LvtxKGdD9PFupkLna7SPswOMmO57buCcXUYiZ8Dl_geQ"
 if GEMINI_API_KEY:
     genai.configure(api_key=GEMINI_API_KEY)
 
@@ -88,106 +89,228 @@ def login_api(payload: LoginPayload):
     )
 
 # ==========================================
-# PHẦN 2: HELPER FUNCTIONS CHO TCS GATEWAY
+# PHẦN 2: CHUYỂN ĐỔI TOÀN BỘ LOGIC TỪ TCS_CORE.PY
 # ==========================================
-TCS_BASE_URL = "https://apigateway.tcs.com.vn"
+SHIPMENT_INF_URL = "https://www.tcs.com.vn/api/GET_EXP_SHIPMENT_INF"
+ACCEPTANCE_URL = "https://www.tcs.com.vn/api/GET_EXP_ACCEPTANCE"
 
-def clean_split_awb(raw_awb: str) -> Optional[Tuple[str, str]]:
-    cleaned = re.sub(r"[^0-9]", "", str(raw_awb).strip())
-    if len(cleaned) == 11:
-        return cleaned[:3], cleaned[3:]
+COLUMN_ORDER = [
+    "AWB Gốc",
+    "AWB",
+    "Trạng Thái Tra Cứu",
+    "ORG",
+    "DES",
+    "Total PCS",
+    "Total Gross W.",
+    "Total Chargeable W.",
+    "Total Vol",
+    "Tên Hàng",
+    "Thanh lý HQ",
+    "Soi chiếu",
+    "Số Kiện",
+    "Gross Weight",
+    "Trạng Thái Bay",
+]
+
+def reorder_row(row: dict) -> dict:
+    ordered = {k: row[k] for k in COLUMN_ORDER if k in row}
+    leftover = {k: v for k, v in row.items() if k not in COLUMN_ORDER}
+    ordered.update(leftover)
+    return ordered
+
+def clean_split_awb(raw_awb: str):
+    digits = re.sub(r"\D", "", str(raw_awb))
+    if len(digits) < 11:
+        return None
+    return digits[:3], digits[3:11]
+
+def format_customs_status(val):
+    v = str(val).strip().upper()
+    if v == "Y":
+        return "Đã thanh lý Hải quan"
+    if v == "N":
+        return "Hàng chưa được thanh lý"
+    return str(val) if val else "Không xác định"
+
+def format_xray_status(val):
+    v = str(val).strip().upper()
+    if v == "Y":
+        return "Hàng đã soi chiếu"
+    if v == "N":
+        return "Hàng chưa soi chiếu"
+    return str(val) if val else "Không xác định"
+
+def format_total_vol(raw):
+    if raw is None or str(raw).strip() == "":
+        return ""
+    try:
+        return round(float(raw) / 166.67, 2)
+    except (TypeError, ValueError):
+        return raw
+
+def _deep_find(obj, key):
+    if isinstance(obj, dict):
+        if key in obj:
+            return obj[key]
+        for v in obj.values():
+            found = _deep_find(v, key)
+            if found is not None:
+                return found
+    elif isinstance(obj, list):
+        for item in obj:
+            found = _deep_find(item, key)
+            if found is not None:
+                return found
     return None
 
-def build_headers(token: str, cookie: str) -> Dict[str, str]:
-    headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
-        "Accept": "application/json, text/plain, */*",
-        "Origin": "https://www.tcs.com.vn",
-        "Referer": "https://www.tcs.com.vn/",
-    }
-    if token:
-        headers["Authorization"] = f"Bearer {token}" if not token.startswith("Bearer ") else token
-    if cookie:
-        headers["Cookie"] = cookie if "NSC_" in cookie else f"NSC_wt_ebubdfoufs={cookie}"
-    return headers
+def format_flight_datetime(raw):
+    if not raw:
+        return ""
+    s = str(raw).strip()
+    if s.isdigit():
+        try:
+            ts = int(s)
+            if len(s) >= 13:
+                ts = ts / 1000
+            dt = datetime.datetime.fromtimestamp(ts)
+            return dt.strftime("%d/%m/%Y %H:%M")
+        except (ValueError, OSError):
+            pass
 
-def track_tcs_awb(prefix: str, number: str, token: str, cookie: str) -> Dict[str, Any]:
-    url = f"{TCS_BASE_URL}/api/awb/tracking?prefix={prefix}&awb_no={number}"
-    try:
-        res = requests.get(url, headers=build_headers(token, cookie), timeout=10)
-        if res.status_code == 200:
-            return {"ok": True, "data": res.json()}
-        return {"ok": False, "status_code": res.status_code, "error": f"HTTP {res.status_code}"}
-    except Exception as e:
-        return {"ok": False, "status_code": 500, "error": str(e)}
+    candidate_formats = [
+        "%Y%m%d%H%M%S", "%Y%m%d%H%M", "%Y%m%d",
+        "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d",
+        "%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M", "%d/%m/%Y",
+        "%m/%d/%Y %H:%M:%S", "%m/%d/%Y",
+    ]
+    for fmt in candidate_formats:
+        try:
+            dt = datetime.datetime.strptime(s, fmt)
+            return dt.strftime("%d/%m/%Y %H:%M")
+        except ValueError:
+            continue
+    return s
 
-def track_tcs_acceptance(prefix: str, number: str, token: str, cookie: str) -> Dict[str, Any]:
-    url = f"{TCS_BASE_URL}/api/awb/acceptance?prefix={prefix}&awb_no={number}"
-    try:
-        res = requests.get(url, headers=build_headers(token, cookie), timeout=10)
-        if res.status_code == 200:
-            return {"ok": True, "data": res.json()}
-        return {"ok": False, "status_code": res.status_code, "error": f"HTTP {res.status_code}"}
-    except Exception as e:
-        return {"ok": False, "status_code": 500, "error": str(e)}
-
-def parse_shipment_items(data: Any, raw_awb: str, prefix: str, number: str) -> List[Dict[str, Any]]:
-    rows = []
-    items = data if isinstance(data, list) else data.get("data", [data]) if isinstance(data, dict) else []
+def _call_tcs_api(url: str, prefix: str, number: str, jwt_token: str, citrix_cookie: str):
+    token = jwt_token.strip() if jwt_token else ""
+    cookie = citrix_cookie.strip() if citrix_cookie else ""
     
-    if not items:
+    headers = {
+        "Accept": "*/*",
+        "Accept-Language": "vi-VN,vi;q=0.9,en-US;q=0.6,en;q=0.5",
+        "Authorization": token if token.startswith("eyJ") else f"Bearer {token}",
+        "Connection": "keep-alive",
+        "Content-Type": "application/json",
+        "Origin": "https://www.tcs.com.vn",
+        "Referer": "https://www.tcs.com.vn/MAWB",
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+            "(KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36"
+        ),
+    }
+    cookies = {"citrix_ns_id": cookie}
+    payload = {"awbFirst": str(prefix), "awbLast": str(number)}
+
+    try:
+        resp = requests.post(url, headers=headers, cookies=cookies, json=payload, timeout=10)
+    except requests.RequestException as e:
+        return {"ok": False, "error": f"Lỗi kết nối: {e}", "status_code": None}
+
+    if resp.status_code in (401, 403):
+        return {
+            "ok": False,
+            "error": "Token/Cookie đã hết hạn hoặc không hợp lệ.",
+            "status_code": resp.status_code,
+        }
+    if resp.status_code != 200:
+        return {"ok": False, "error": f"Lỗi máy chủ (HTTP {resp.status_code})", "status_code": resp.status_code}
+
+    try:
+        return {"ok": True, "data": resp.json()}
+    except ValueError:
+        return {"ok": False, "error": "Phản hồi không phải JSON hợp lệ.", "status_code": resp.status_code}
+
+def track_tcs_awb(prefix: str, number: str, jwt_token: str, citrix_cookie: str):
+    return _call_tcs_api(SHIPMENT_INF_URL, prefix, number, jwt_token, citrix_cookie)
+
+def track_tcs_acceptance(prefix: str, number: str, jwt_token: str, citrix_cookie: str):
+    return _call_tcs_api(ACCEPTANCE_URL, prefix, number, jwt_token, citrix_cookie)
+
+def parse_acceptance_info(data: dict):
+    return {
+        "ORG": _deep_find(data, "ECA06_ORG") or "",
+        "DES": _deep_find(data, "ECA07_DES") or "",
+        "Total PCS": _deep_find(data, "ECA08_QTY_PCS") or "",
+        "Total Gross W.": _deep_find(data, "ECA09_WGT_GRS") or "",
+        "Total Chargeable W.": _deep_find(data, "ECA10_WGT_CHG") or "",
+        "Total Vol": format_total_vol(_deep_find(data, "ECA11_WGT_VOL")),
+        "Soi chiếu": format_xray_status(_deep_find(data, "ECA13_FLG_XRAY")),
+    }
+
+def parse_shipment_items(data: dict, raw_awb: str, prefix: str, number: str):
+    m_col = data.get("mCol", [])
+    if not isinstance(m_col, list) or len(m_col) == 0:
         return [{
             "AWB Gốc": raw_awb,
             "AWB": f"{prefix}-{number}",
-            "Trạng Thái Tra Cứu": "Thành công (Không có kiện con)",
-            "Trạng Thái Bay": "-",
-            "Số Kiện": 0,
-            "Gross Weight": 0.0,
-            "Tên Hàng": "-",
-            "Thanh Lý HQ": "-",
-            "Soi Chiếu": "-"
+            "Trạng Thái Tra Cứu": "Chưa ra hàng",
+            "Số Kiện": "",
+            "Gross Weight": "",
+            "Tên Hàng": "",
+            "Thanh lý HQ": "",
+            "Trạng Thái Bay": "Chưa có dữ liệu chuyến bay",
         }]
 
-    for it in items:
-        if isinstance(it, dict):
-            rows.append({
-                "AWB Gốc": raw_awb,
-                "AWB": f"{prefix}-{number}",
-                "Trạng Thái Tra Cứu": "Thành công",
-                "Trạng Thái Bay": it.get("flight_status") or it.get("status") or "Đã đến kho",
-                "Số Kiện": it.get("pieces") or it.get("pcs") or 0,
-                "Gross Weight": it.get("weight") or it.get("gw") or 0.0,
-                "Tên Hàng": it.get("commodity") or it.get("nature_of_goods") or "-",
-                "Thanh Lý HQ": it.get("customs_status") or it.get("custom_clearance") or "Chưa TLHQ",
-                "Soi Chiếu": it.get("security_status") or "-"
-            })
-    return rows if rows else [{
-        "AWB Gốc": raw_awb,
-        "AWB": f"{prefix}-{number}",
-        "Trạng Thái Tra Cứu": "Thành công",
-        "Trạng Thái Bay": "-",
-        "Số Kiện": 0,
-        "Gross Weight": 0.0,
-        "Tên Hàng": "-",
-        "Thanh Lý HQ": "-",
-        "Soi Chiếu": "-"
-    }]
+    rows = []
+    for part_index, item in enumerate(m_col, start=1):
+        es20_val = ""
+        for k, v in item.items():
+            if "ES20" in k and v:
+                es20_val = str(v).strip().upper()
+                break
 
-def parse_acceptance_info(data: Any) -> Dict[str, Any]:
-    if not isinstance(data, dict):
-        return {}
-    info = data.get("data", data)
-    return {
-        "Số Kiện": info.get("rcvd_pieces", info.get("pieces", 0)),
-        "Gross Weight": info.get("rcvd_weight", info.get("weight", 0.0)),
-    }
+        flight_no, flight_key = "", ""
+        for k, v in item.items():
+            if v and "FLT" in k.upper():
+                flight_no, flight_key = str(v).strip(), k
+                break
 
-def reorder_row(row: Dict[str, Any]) -> Dict[str, Any]:
-    standard_keys = [
-        "AWB Gốc", "AWB", "Trạng Thái Tra Cứu", "Trạng Thái Bay",
-        "Số Kiện", "Gross Weight", "Tên Hàng", "Thanh Lý HQ", "Soi Chiếu"
-    ]
-    return {k: row.get(k, "-") for k in standard_keys}
+        flight_date_raw = ""
+        for k, v in item.items():
+            ku = k.upper()
+            if v and k != flight_key and "FLT" in ku and ("DAT" in ku or "TIME" in ku):
+                flight_date_raw = str(v).strip()
+                break
+        flight_date_fmt = format_flight_datetime(flight_date_raw)
+
+        if "DEP" in es20_val and flight_no:
+            trang_thai = f"Đã bay (Departed) - chuyến {flight_no}"
+            if flight_date_fmt:
+                trang_thai += f" lúc {flight_date_fmt}"
+        elif "DEP" in es20_val and not flight_no:
+            trang_thai = "Hàng chưa được vận chuyển"
+        elif "MAN" in es20_val:
+            trang_thai = "Hàng sẽ được chuyển đi"
+        elif "OFLD" in es20_val:
+            trang_thai = "Hàng đang OFLD"
+        else:
+            trang_thai = es20_val if es20_val else "Chưa có kế hoạch bay"
+
+        awb_display = f"{item.get('ES01_COD_AWB_PFX', prefix)}-{item.get('ES02_COD_AWB_NUM', number)}"
+        if len(m_col) > 1:
+            awb_display += f" (Part {part_index})"
+
+        rows.append({
+            "AWB Gốc": raw_awb,
+            "AWB": awb_display,
+            "Trạng Thái Tra Cứu": "Thành công",
+            "Số Kiện": item.get("ES05_QTY_SHP_PCS", ""),
+            "Gross Weight": f"{item.get('ES06_QTY_SHP_WGT', '')} {item.get('ES07_COD_WGT_UNT', '')}".strip(),
+            "Tên Hàng": item.get("ES08_DES_NOG", ""),
+            "Thanh lý HQ": format_customs_status(item.get("ES04_FLG_SHP_RDY", "")),
+            "Trạng Thái Bay": trang_thai,
+        })
+    return rows
 
 # ==========================================
 # PHẦN 3: CẤU HÌNH & TRA CỨU AWB TCS (SSE STREAM)
@@ -228,12 +351,6 @@ async def trace_stream_endpoint(req: TraceRequest):
                     "AWB Gốc": raw_awb,
                     "AWB": "-",
                     "Trạng Thái Tra Cứu": "Lỗi (AWB không đủ 11 chữ số)",
-                    "Trạng Thái Bay": "-",
-                    "Số Kiện": 0,
-                    "Gross Weight": 0.0,
-                    "Tên Hàng": "-",
-                    "Thanh Lý HQ": "-",
-                    "Soi Chiếu": "-"
                 }
                 all_results.append(row)
                 yield f"data: {json.dumps({'type': 'progress', 'current': i+1, 'total': total, 'log': f'Bỏ qua {raw_awb}: Thiếu số'}, ensure_ascii=False)}\n\n"
@@ -264,12 +381,6 @@ async def trace_stream_endpoint(req: TraceRequest):
                     "AWB Gốc": raw_awb,
                     "AWB": f"{prefix}-{number}",
                     "Trạng Thái Tra Cứu": f"Lỗi ({res['error']})",
-                    "Trạng Thái Bay": "-",
-                    "Số Kiện": 0,
-                    "Gross Weight": 0.0,
-                    "Tên Hàng": "-",
-                    "Thanh Lý HQ": "-",
-                    "Soi Chiếu": "-"
                 }
                 all_results.append(err_row)
                 yield f"data: {json.dumps({'type': 'row', 'row': err_row}, ensure_ascii=False)}\n\n"
@@ -277,7 +388,7 @@ async def trace_stream_endpoint(req: TraceRequest):
                 if res.get("status_code") in (401, 403):
                     consecutive_auth_fail += 1
                     if consecutive_auth_fail >= 3:
-                        yield f"data: {json.dumps({'type': 'progress', 'current': i+1, 'total': total, 'log': '⛔ Dừng sớm: Sai Token/Cookie!'}, ensure_ascii=False)}\n\n"
+                        yield f"data: {json.dumps({'type': 'progress', 'current': i+1, 'total': total, 'log': '⛔ Dừng sớm: 3 AWB liên tiếp lỗi Token/Cookie!'}, ensure_ascii=False)}\n\n"
                         break
 
             await asyncio.sleep(0.3)
