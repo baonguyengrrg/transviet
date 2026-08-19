@@ -202,15 +202,16 @@ export default function LandingPage() {
         </section>
       </main>
 
-      {/* 5. Footer & Dev Credits */}
+      {/* 5. Footer & Contact Info */}
       <footer className="mono-footer">
         <div className="mono-footer-inner">
+          {/* Cột 1: Thông tin phát triển & Bản quyền */}
           <div className="mono-footer-brand">
             <div className="mono-footer-credits">
-              <span>Sản phẩm được nghiên cứu & phát triển bởi</span>
+              <span>Phát triển & vận hành bởi</span>
               <div className="mono-footer-partners">
                 <a
-                  href="https://passocrafto.vercel.app" 
+                  href="https://passocrafto.vercel.app"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="mono-footer-link"
@@ -231,11 +232,34 @@ export default function LandingPage() {
             <p className="mono-footer-sub">
               Giải pháp tự động hóa & hạ tầng tích hợp logistics hàng không thế hệ mới.
             </p>
+            <div className="mono-footer-copyright">
+              © 2026 Logistics Suite • Bảo mật hệ thống nội bộ
+            </div>
           </div>
 
-          <div className="mono-footer-meta">
-            <span>© 2026 Logistics Suite</span>
-            <span>Bảo mật hệ thống nội bộ</span>
+          {/* Cột 2: Thông tin liên hệ hỗ trợ kỹ thuật / kinh doanh */}
+          <div className="mono-footer-contact">
+            <div className="mono-footer-contact-title">Liên hệ & Hỗ trợ kỹ thuật</div>
+            <ul className="mono-footer-contact-list">
+              <li>
+                <span className="mono-footer-contact-label">Email:</span>
+                <a href="mailto:support@transviet.com.vn" className="mono-footer-contact-val">
+                  support@transviet.com.vn
+                </a>
+              </li>
+              <li>
+                <span className="mono-footer-contact-label">Hotline / Zalo:</span>
+                <a href="tel:+84366314630" className="mono-footer-contact-val">
+                  (+84) 366314630
+                </a>
+              </li>
+              <li>
+                <span className="mono-footer-contact-label">Địa chỉ:</span>
+                <span className="mono-footer-contact-val">
+                  Lầu 2, Tòa nhà Vietnam Airlines (Vietnam Airlines Building), số 108 Hồng Hà, Phường Tân Sơn Hòa, TP. Hồ Chí Minh
+                </span>
+              </li>
+            </ul>
           </div>
         </div>
       </footer>
@@ -255,15 +279,15 @@ export default function LandingPage() {
             <form className="mono-form" onSubmit={(e) => { e.preventDefault(); alert("Đã gửi thông tin thành công"); handleCloseModal(); }}>
               <div className="mono-form-group">
                 <label className="mono-label">Họ và tên</label>
-                <input className="mono-input" type="text" placeholder="Nguyễn Văn A" required />
+                <input className="mono-input" type="text" placeholder="" required />
               </div>
               <div className="mono-form-group">
                 <label className="mono-label">Email công việc</label>
-                <input className="mono-input" type="email" placeholder="name@company.com" required />
+                <input className="mono-input" type="email" placeholder="" required />
               </div>
               <div className="mono-form-group">
                 <label className="mono-label">Tên công ty / Đội nhóm</label>
-                <input className="mono-input" type="text" placeholder="TransViet Group" required />
+                <input className="mono-input" type="text" placeholder="" required />
               </div>
               <button type="submit" className="mono-btn-submit">
                 Hoàn tất đăng ký gói {selectedPlan}
@@ -288,15 +312,15 @@ export default function LandingPage() {
             <form className="mono-form" onSubmit={(e) => { e.preventDefault(); alert("Cảm ơn bạn, đội ngũ kỹ thuật sẽ liên hệ trong 24h!"); handleCloseModal(); }}>
               <div className="mono-form-group">
                 <label className="mono-label">Họ và tên người đại diện</label>
-                <input className="mono-input" type="text" placeholder="Nguyễn Văn A" required />
+                <input className="mono-input" type="text" placeholder="" required />
               </div>
               <div className="mono-form-group">
                 <label className="mono-label">Email / Số điện thoại liên hệ</label>
-                <input className="mono-input" type="text" placeholder="0901234567 hoặc name@company.com" required />
+                <input className="mono-input" type="text" placeholder="" required />
               </div>
               <div className="mono-form-group">
                 <label className="mono-label">Nhu cầu kết nối & Sản lượng dự kiến</label>
-                <textarea className="mono-textarea" placeholder="Nhu cầu tích hợp API hệ thống..." required />
+                <textarea className="mono-textarea" placeholder="" required />
               </div>
               <button type="submit" className="mono-btn-submit">
                 Gửi yêu cầu giải pháp
