@@ -12,9 +12,6 @@ export default function LandingPage() {
       <header className="mono-nav">
         <div className="mono-nav-inner">
           <span className="mono-logo">LOGISTICS SUITE</span>
-          <button onClick={() => navigate("/login")} className="mono-btn-nav">
-            Đăng nhập
-          </button>
         </div>
       </header>
 
