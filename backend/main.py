@@ -387,7 +387,7 @@ def format_row_by_standard_columns(row_dict: Dict[str, Any]) -> Dict[str, Any]:
 async def handle_ai_chat_assistant(request: ChatRequestPayload) -> Dict[str, str]:
     """Endpoint xử lý phân tích dữ liệu và tư vấn từ Trợ lý Gemini AI."""
     try:
-        model = genai.GenerativeModel("gemini-1.5-flash-latest")
+        model = genai.GenerativeModel("gemini-3.1-flash-lite")
         content_payload: List[Any] = []
 
         if request.file:
