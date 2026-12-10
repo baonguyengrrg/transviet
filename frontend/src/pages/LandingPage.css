@@ -3,7 +3,7 @@
   min-height: 100vh;
   background-color: #ffffff;
   color: #000000;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+  font-family: "Times New Roman", Times, serif;
   -webkit-font-smoothing: antialiased;
   display: flex;
   flex-direction: column;
@@ -503,7 +503,7 @@ a.mono-footer-contact-val:hover {
   border-radius: 10px;
   border: 1px solid #e5e5e5;
   font-size: 14px;
-  font-family: inherit;
+  font-family: "Times New Roman", Times, serif;
   outline: none;
   transition: border-color 0.2s;
 }

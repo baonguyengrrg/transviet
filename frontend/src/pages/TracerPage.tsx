@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import * as XLSX from "xlsx";
 import { 
   Play, 
@@ -12,7 +13,7 @@ import {
   Table as TableIcon,
   ChevronDown,
   ChevronRight,
-  FileText
+  FileText, LayoutDashboard, Search, Settings, User, LogOut, Maximize2, ArrowRight
 } from "lucide-react";
 
 import "./TracerPage.css";
@@ -24,6 +25,14 @@ const BACKEND_URL =
     : "https://transviet.onrender.com");
 
 export default function TracerPage() {
+  const navigate = useNavigate();
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const currentUser = localStorage.getItem("currentUser") || "Vận hành viên";
+  const logout = () => {
+    ["isAuth", "userRole", "currentUser"].forEach((key) => localStorage.removeItem(key));
+    navigate("/login");
+  };
   // Authentication & Configuration State
   const [jwtToken, setJwtToken] = useState("");
   const [citrixCookie, setCitrixCookie] = useState("");
@@ -255,218 +264,104 @@ export default function TracerPage() {
     addLog("📊 Đã xuất file báo cáo Excel.");
   };
 
+  const visibleRecords = records.filter((row) => {
+    const matchesSearch = Object.values(row).some((value) => String(value ?? "").toLowerCase().includes(search.toLowerCase()));
+    const success = row["Trạng Thái Tra Cứu"] === "Thành công";
+    return matchesSearch && (statusFilter === "all" || (statusFilter === "success" ? success : !success));
+  });
+
   return (
     <div className="tracer-root">
-      {/* SIDEBAR BÊN TRÁI */}
-      <aside className="tracer-sidebar">
-        <div className="tracer-brand">
-          <span className="tracer-logo-badge">TCS</span>
-          <div>
-            <h1 className="tracer-title">AWB Tracer</h1>
-            <p className="tracer-subtitle">Gateway Tra Cứu Tự Động</p>
-          </div>
+      <header className="tracer-topbar">
+        <Link to="/dashboard" className="tracer-brand">
+          <span className="tracer-logo-badge">3C</span>
+          <span><strong>Cargo Customer Center</strong><small>TRANSVIET CARGO</small></span>
+        </Link>
+        <div className="tracer-account">
+          <span className="tracer-location">SGN <span> / </span> TCS</span>
+          <span className="tracer-user"><User size={15} />{currentUser}</span>
+          <button type="button" onClick={logout}><LogOut size={14} /> Đăng xuất</button>
         </div>
+      </header>
 
-        {/* Input danh sách AWB */}
-        <div className="tracer-form-group" style={{ flex: 1 }}>
-          <div className="tracer-label">
-            <span>Danh sách AWB ({stats.totalInput})</span>
-            <label className="tracer-file-btn">
-              <Upload size={12} /> Nạp Excel
-              <input 
-                type="file" 
-                accept=".xlsx,.xls,.csv" 
-                onChange={handleFileUpload} 
-                style={{ display: "none" }} 
-              />
-            </label>
-          </div>
-          
-          {fileName && (
-            <div className="tracer-file-tag">
-              <FileText size={11} /> {fileName}
-            </div>
-          )}
-
-          <textarea
-            value={rawAwbInput}
-            onChange={(e) => setRawAwbInput(e.target.value)}
-            placeholder="Dán mã AWB vào đây&#10;54210233580&#10;54210233581"
-            className="tracer-textarea"
-            style={{ flex: 1, resize: "none" }}
-          />
-        </div>
-
-        {/* Tùy chỉnh Token / Cookie (Ẩn mặc định) */}
-        <div>
-          <button 
-            type="button"
-            className="tracer-adv-toggle"
-            onClick={() => setShowAdvanced(!showAdvanced)}
-          >
-            {showAdvanced ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-            <span>Tùy chỉnh Token / Cookie TCS</span>
-          </button>
-
-          {showAdvanced && (
-            <div className="tracer-adv-box">
-              <div className="tracer-form-group">
-                <label className="tracer-label" style={{ fontSize: "0.68rem" }}>JWT Token</label>
-                <textarea
-                  value={jwtToken}
-                  onChange={(e) => setJwtToken(e.target.value)}
-                  placeholder="Mặc định sử dụng token hệ thống..."
-                  rows={2}
-                  className="tracer-textarea"
-                />
-              </div>
-              <div className="tracer-form-group">
-                <label className="tracer-label" style={{ fontSize: "0.68rem" }}>Citrix Cookie</label>
-                <input
-                  type="text"
-                  value={citrixCookie}
-                  onChange={(e) => setCitrixCookie(e.target.value)}
-                  placeholder="Mặc định sử dụng cookie hệ thống..."
-                  className="tracer-input"
-                />
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Nút hành động */}
-        <div className="tracer-actions">
-          {!isTracing ? (
-            <button onClick={handleStartTrace} className="btn-primary">
-              <Play size={13} /> Bắt đầu tra cứu
-            </button>
-          ) : (
-            <button onClick={handleStopTrace} className="btn-danger">
-              <Square size={13} /> Dừng tiến trình
-            </button>
-          )}
-
-          <button
-            onClick={handleExportExcel}
-            disabled={records.length === 0}
-            className="btn-secondary"
-          >
-            <FileSpreadsheet size={13} /> Xuất file Excel ({records.length})
-          </button>
-        </div>
+      <aside className="tracer-sidebar" aria-label="Điều hướng nghiệp vụ">
+        <nav>
+          <Link className="tracer-nav-item" to="/dashboard"><LayoutDashboard size={17} /> Trang chủ</Link>
+          <p className="tracer-nav-heading">KHAI THÁC HÀNG HÓA</p>
+          <button className={`tracer-nav-item ${activeTab === "table" ? "active" : ""}`} onClick={() => setActiveTab("table")}><Search size={17} /> 3C Tracer</button>
+          <button className={`tracer-nav-item ${activeTab === "logs" ? "active" : ""}`} onClick={() => setActiveTab("logs")}><FileText size={17} /> Nhật ký tra cứu <span className="tracer-nav-count">{logs.length}</span></button>
+          <p className="tracer-nav-heading">CÀI ĐẶT</p>
+          <button className="tracer-nav-item" onClick={() => setShowAdvanced(!showAdvanced)} aria-expanded={showAdvanced}><Settings size={17} /> Cấu hình kết nối</button>
+        </nav>
+        <div className="tracer-sidebar-footer"><strong>TRANSVIET CARGO</strong><span>Hệ thống tra cứu vận đơn</span></div>
       </aside>
 
-      {/* KHU VỰC CHÍNH BÊN PHẢI */}
       <main className="tracer-main">
-        <header className="tracer-header">
-          <div className="tracer-tabs">
-            <button
-              onClick={() => setActiveTab("table")}
-              className={`tracer-tab-btn ${activeTab === "table" ? "active" : ""}`}
-            >
-              <TableIcon size={13} /> Dữ liệu tra cứu ({records.length})
-            </button>
-            <button
-              onClick={() => setActiveTab("logs")}
-              className={`tracer-tab-btn ${activeTab === "logs" ? "active" : ""}`}
-            >
-              <Terminal size={13} /> Console Logs ({logs.length})
-            </button>
-          </div>
+        <div className="tracer-page-heading">
+          <h1>3C Tracer</h1>
+          <p>Tra cứu vận đơn TCS — theo dõi trạng thái hàng hóa, số kiện và khối lượng.</p>
+        </div>
 
-          <div className="tracer-header-right">
-            {isTracing && (
-              <div className="tracer-status-badge">
-                <RefreshCw size={13} className="spin" /> Đang nhận dữ liệu trực tiếp...
+        <section className="tracer-workspace" aria-label="Tra cứu vận đơn">
+          <div className="tracer-controls">
+            <div className="tracer-entry">
+              <div className="tracer-label-row"><label htmlFor="awb-input">Danh sách AWB <span>({stats.totalInput})</span></label>
+                <label className="tracer-file-btn"><Upload size={14} /> Nạp Excel<input type="file" accept=".xlsx,.xls,.csv" onChange={handleFileUpload} aria-label="Nạp danh sách AWB từ Excel" /></label>
               </div>
-            )}
-            <div className="tracer-stats-summary">
-              Thành công: <span style={{ color: "#4ade80" }}>{stats.successCount}</span> | Lỗi: <span style={{ color: "#f87171" }}>{stats.errorCount}</span>
+              <textarea id="awb-input" className="tracer-textarea" value={rawAwbInput} onChange={(e) => setRawAwbInput(e.target.value)} placeholder="Nhập mỗi vận đơn trên một dòng" disabled={isTracing} />
+              <span className="tracer-input-hint">{fileName || "Mỗi dòng một mã AWB · Hỗ trợ .xlsx, .xls, .csv"}</span>
+            </div>
+            <div className="tracer-filters">
+              <div className="tracer-filter-row">
+                <label>Tìm trong kết quả<input className="tracer-input" type="search" placeholder="AWB, tên hàng, sân bay…" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
+                <label>Trạng thái<select className="tracer-input" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}><option value="all">Tất cả trạng thái</option><option value="success">Thành công</option><option value="error">Có lỗi</option></select></label>
+              </div>
+              <button type="button" className="tracer-adv-toggle" onClick={() => setShowAdvanced(!showAdvanced)} aria-expanded={showAdvanced}>{showAdvanced ? <ChevronDown size={14} /> : <ChevronRight size={14} />} Cấu hình kết nối TCS</button>
+            </div>
+            <div className="tracer-actions">
+              {isTracing ? <button onClick={handleStopTrace} className="tracer-btn danger"><Square size={14} /> Dừng tra cứu</button> : <button onClick={handleStartTrace} disabled={!stats.totalInput} className="tracer-btn primary"><Play size={14} /> Bắt đầu tra cứu</button>}
+              <button onClick={handleExportExcel} disabled={!records.length} className="tracer-btn"><FileSpreadsheet size={14} /> Xuất Excel ({records.length})</button>
             </div>
           </div>
-        </header>
+          {showAdvanced && <div className="tracer-adv-box">
+            <label htmlFor="jwt-token">JWT Token<textarea id="jwt-token" className="tracer-textarea" rows={2} value={jwtToken} onChange={(e) => setJwtToken(e.target.value)} placeholder="Sử dụng token hệ thống" /></label>
+            <label htmlFor="citrix-cookie">Citrix Cookie<input id="citrix-cookie" className="tracer-input" type="password" value={citrixCookie} onChange={(e) => setCitrixCookie(e.target.value)} placeholder="Sử dụng cookie hệ thống" /></label>
+          </div>}
 
-        <div className="tracer-content-container">
-          {activeTab === "table" ? (
-            <div className="tracer-table-wrapper">
+          <header className="tracer-header">
+            <div className="tracer-tabs" role="tablist" aria-label="Nội dung tra cứu">
+              <button id="tracer-table-tab" role="tab" aria-controls="tracer-panel" aria-selected={activeTab === "table"} onClick={() => setActiveTab("table")} className={`tracer-tab-btn ${activeTab === "table" ? "active" : ""}`}><TableIcon size={14} /> Kết quả tra cứu <span>{records.length}</span></button>
+              <button id="tracer-logs-tab" role="tab" aria-controls="tracer-panel" aria-selected={activeTab === "logs"} onClick={() => setActiveTab("logs")} className={`tracer-tab-btn ${activeTab === "logs" ? "active" : ""}`}><Terminal size={14} /> Nhật ký <span>{logs.length}</span></button>
+            </div>
+            <div className="tracer-header-right">
+              <span className="tracer-stats-summary">Thành công: <b>{stats.successCount}</b><span> · </span>Lỗi: <b className="tracer-error-count">{stats.errorCount}</b></span>
+              <button className="tracer-fullscreen" aria-label="Toàn màn hình" title="Toàn màn hình" onClick={async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); } catch { addLog("Không thể mở chế độ toàn màn hình trên trình duyệt này."); } }}><Maximize2 size={15} /></button>
+            </div>
+          </header>
+
+          <div id="tracer-panel" role="tabpanel" aria-labelledby={activeTab === "table" ? "tracer-table-tab" : "tracer-logs-tab"} className="tracer-content-container">
+            {activeTab === "table" ? <div className="tracer-table-wrapper">
               <table className="tracer-table">
-                <thead>
-                  <tr>
-                    <th style={{ width: "40px", textAlign: "center" }}>STT</th>
-                    <th>AWB Gốc</th>
-                    <th>AWB</th>
-                    <th>Trạng Thái Tra Cứu</th>
-                    <th>Trạng Thái Bay</th>
-                    <th>Số Kiện</th>
-                    <th>Gross Weight</th>
-                    <th>Tên Hàng</th>
-                    <th>Thanh lý HQ</th>
-                    <th>Soi chiếu</th>
-                    <th>ORG</th>
-                    <th>DES</th>
-                    <th>Total Vol</th>
-                  </tr>
-                </thead>
+                <thead><tr>{["#", "AWB Gốc", "AWB", "Trạng thái tra cứu", "Trạng thái bay", "Số kiện", "Gross Weight", "Tên hàng", "Thanh lý HQ", "Soi chiếu", "ORG", "DES", "Total Vol"].map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead>
                 <tbody>
-                  {records.length === 0 ? (
-                    <tr>
-                      <td colSpan={13} className="tracer-empty-cell">
-                        Chưa có dữ liệu. Nạp file Excel hoặc nhập danh sách mã rồi bấm "Bắt đầu tra cứu".
-                      </td>
-                    </tr>
-                  ) : (
-                    records.map((row, idx) => {
-                      const isSuccess = row["Trạng Thái Tra Cứu"] === "Thành công";
-                      return (
-                        <tr key={idx}>
-                          <td style={{ textAlign: "center", color: "#52525b" }}>{idx + 1}</td>
-                          <td style={{ color: "#a1a1aa" }}>{row["AWB Gốc"] || "-"}</td>
-                          <td style={{ fontWeight: 600, color: "#ffffff" }}>{row["AWB"] || row["AWB Gốc"]}</td>
-                          <td>
-                            {isSuccess ? (
-                              <span className="status-tag success">
-                                <CheckCircle2 size={10} /> Thành công
-                              </span>
-                            ) : (
-                              <span className="status-tag error">
-                                <AlertCircle size={10} /> {row["Trạng Thái Tra Cứu"] || "Lỗi"}
-                              </span>
-                            )}
-                          </td>
-                          <td style={{ color: "#e4e4e7" }}>{row["Trạng Thái Bay"] || "-"}</td>
-                          <td>{row["Số Kiện"] || row["Total PCS"] || "-"}</td>
-                          <td>{row["Gross Weight"] || row["Total Gross W."] || "-"}</td>
-                          <td style={{ maxWidth: "220px", overflow: "hidden", textOverflow: "ellipsis" }}>
-                            {row["Tên Hàng"] || "-"}
-                          </td>
-                          <td>{row["Thanh lý HQ"] || "-"}</td>
-                          <td>{row["Soi chiếu"] || "-"}</td>
-                          <td>{row["ORG"] || "-"}</td>
-                          <td>{row["DES"] || "-"}</td>
-                          <td>{row["Total Vol"] || "-"}</td>
-                        </tr>
-                      );
-                    })
-                  )}
+                  <tr className="tracer-group-row"><td colSpan={13}>TCS <span> / </span> DANH SÁCH VẬN ĐƠN <span>· {visibleRecords.length} AWB</span></td></tr>
+                  {visibleRecords.length === 0 ? <tr><td colSpan={13} className="tracer-empty-cell"><div><TableIcon size={28} strokeWidth={1} /><strong>{records.length ? "Không có kết quả phù hợp" : "Chưa có dữ liệu tra cứu"}</strong><span>{records.length ? "Thử thay đổi từ khóa hoặc bộ lọc trạng thái." : "Nhập danh sách AWB hoặc nạp file Excel, sau đó bắt đầu tra cứu."}</span>{!records.length && <span className="tracer-empty-guide">Nhập AWB <ArrowRight size={13} /> Tra cứu TCS <ArrowRight size={13} /> Xuất Excel</span>}</div></td></tr> : visibleRecords.map((row, idx) => {
+                    const isSuccess = row["Trạng Thái Tra Cứu"] === "Thành công";
+                    return <tr key={idx} className={isSuccess ? "" : "tracer-row-error"}>
+                      <td className="tracer-row-number">{idx + 1}</td><td className="tracer-awb">{row["AWB Gốc"] || "—"}</td><td className="tracer-awb">{row["AWB"] || row["AWB Gốc"] || "—"}</td>
+                      <td><span className={`status-tag ${isSuccess ? "success" : "error"}`}>{isSuccess ? <CheckCircle2 size={12} /> : <AlertCircle size={12} />}{row["Trạng Thái Tra Cứu"] || "Lỗi"}</span></td>
+                      <td>{row["Trạng Thái Bay"] || "—"}</td><td>{row["Số Kiện"] ?? row["Total PCS"] ?? "—"}</td><td>{row["Gross Weight"] ?? row["Total Gross W."] ?? "—"}</td><td className="tracer-commodity" title={row["Tên Hàng"]}>{row["Tên Hàng"] || "—"}</td><td>{row["Thanh lý HQ"] || "—"}</td><td>{row["Soi chiếu"] || "—"}</td><td>{row["ORG"] || "—"}</td><td>{row["DES"] || "—"}</td><td>{row["Total Vol"] ?? "—"}</td>
+                    </tr>;
+                  })}
                 </tbody>
               </table>
-            </div>
-          ) : (
-            <div className="tracer-logs-wrapper">
-              {logs.length === 0 ? (
-                <div className="log-empty">Chưa có thông tin log...</div>
-              ) : (
-                logs.map((log, index) => {
-                  let cls = "log-line";
-                  if (log.includes("❌") || log.includes("⚠️") || log.includes("⛔")) cls += " log-err";
-                  if (log.includes("✅") || log.includes("✓")) cls += " log-success";
-                  return <div key={index} className={cls}>{log}</div>;
-                })
-              )}
-              <div ref={logsEndRef} />
-            </div>
-          )}
-        </div>
+            </div> : <div className="tracer-logs-wrapper" role="log" aria-label="Nhật ký tra cứu">
+              {!logs.length ? <div className="log-empty">Chưa có nhật ký tra cứu.</div> : logs.map((log, index) => <div key={index} className={`log-line ${/❌|⚠️|⛔/.test(log) ? "log-err" : /✅|✓/.test(log) ? "log-success" : ""}`}>{log}</div>)}<div ref={logsEndRef} />
+            </div>}
+          </div>
+          <footer className="tracer-table-footer" aria-live="polite"><span>{isTracing ? <><RefreshCw size={12} className="tracer-spin" /> Đang tra cứu · {stats.processed}/{stats.totalInput} AWB</> : `Đã xử lý ${stats.processed} vận đơn`}</span><span>Hiển thị {visibleRecords.length} / {records.length} kết quả</span></footer>
+        </section>
+        <footer className="tracer-page-footer">TransViet Cargo <span>3C · AWB Tracer</span></footer>
       </main>
     </div>
   );

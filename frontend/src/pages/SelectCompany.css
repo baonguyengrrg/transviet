@@ -3,7 +3,7 @@
   min-height: 100vh;
   background-color: #fbfbfd;
   color: #1d1d1f;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
+  font-family: "Times New Roman", Times, serif;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -134,7 +134,7 @@
   font-size: 13px;
   font-weight: 600;
   color: #86868b;
-  font-family: monospace;
+  font-family: "Times New Roman", Times, serif;
 }
 
 .mono-pill {
