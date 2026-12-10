@@ -70,7 +70,7 @@ export default function DashboardPage() {
                 <div className="dash-card-icon">
                   <Box size={22} />
                 </div>
-                <h3 className="dash-card-title">AWB Tracer</h3>
+                <h3 className="dash-card-title">MAWB TRACER</h3>
                 <p className="dash-card-desc">
                   Tra cứu lộ trình, số kiện, khối lượng và trạng thái lưu kho TCS tự động theo thời gian thực.
                 </p>

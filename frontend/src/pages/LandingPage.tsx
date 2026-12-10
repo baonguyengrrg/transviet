@@ -88,7 +88,7 @@ export default function LandingPage() {
                 <span className="mono-badge">KHẢ DỤNG</span>
               </div>
               <div>
-                <h3 className="mono-card-title">AWB Tracer</h3>
+                <h3 className="mono-card-title">MAWB TRACER</h3>
                 <p className="mono-card-desc">
                   Tra cứu lộ trình, số kiện, trọng lượng và trạng thái lưu kho TCS tự động theo luồng dữ liệu thời gian thực.
                 </p>

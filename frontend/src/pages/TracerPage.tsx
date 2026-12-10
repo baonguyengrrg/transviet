@@ -274,8 +274,8 @@ export default function TracerPage() {
     <div className="tracer-root">
       <header className="tracer-topbar">
         <Link to="/dashboard" className="tracer-brand">
-          <span className="tracer-logo-badge">3C</span>
-          <span><strong>Cargo Customer Center</strong><small>TRANSVIET CARGO</small></span>
+          <span className="tracer-logo-badge">LS</span>
+          <span><strong>LOGISTICS SUITE</strong><small>TRANSVIET CARGO</small></span>
         </Link>
         <div className="tracer-account">
           <span className="tracer-location">SGN <span> / </span> TCS</span>
@@ -288,7 +288,7 @@ export default function TracerPage() {
         <nav>
           <Link className="tracer-nav-item" to="/dashboard"><LayoutDashboard size={17} /> Trang chủ</Link>
           <p className="tracer-nav-heading">KHAI THÁC HÀNG HÓA</p>
-          <button className={`tracer-nav-item ${activeTab === "table" ? "active" : ""}`} onClick={() => setActiveTab("table")}><Search size={17} /> 3C Tracer</button>
+          <button className={`tracer-nav-item ${activeTab === "table" ? "active" : ""}`} onClick={() => setActiveTab("table")}><Search size={17} /> MAWB TRACER</button>
           <button className={`tracer-nav-item ${activeTab === "logs" ? "active" : ""}`} onClick={() => setActiveTab("logs")}><FileText size={17} /> Nhật ký tra cứu <span className="tracer-nav-count">{logs.length}</span></button>
           <p className="tracer-nav-heading">CÀI ĐẶT</p>
           <button className="tracer-nav-item" onClick={() => setShowAdvanced(!showAdvanced)} aria-expanded={showAdvanced}><Settings size={17} /> Cấu hình kết nối</button>
@@ -298,7 +298,7 @@ export default function TracerPage() {
 
       <main className="tracer-main">
         <div className="tracer-page-heading">
-          <h1>3C Tracer</h1>
+          <h1>MAWB TRACER</h1>
           <p>Tra cứu vận đơn TCS — theo dõi trạng thái hàng hóa, số kiện và khối lượng.</p>
         </div>
 
@@ -361,7 +361,7 @@ export default function TracerPage() {
           </div>
           <footer className="tracer-table-footer" aria-live="polite"><span>{isTracing ? <><RefreshCw size={12} className="tracer-spin" /> Đang tra cứu · {stats.processed}/{stats.totalInput} AWB</> : `Đã xử lý ${stats.processed} vận đơn`}</span><span>Hiển thị {visibleRecords.length} / {records.length} kết quả</span></footer>
         </section>
-        <footer className="tracer-page-footer">TransViet Cargo <span>3C · AWB Tracer</span></footer>
+        <footer className="tracer-page-footer">TransViet Cargo <span>LOGISTICS SUITE · MAWB TRACER</span></footer>
       </main>
     </div>
   );
